@@ -893,7 +893,7 @@ async function ask(q){
     out.textContent=r.text; let fin=out; if(r.sources&&r.sources.length){out.remove();fin=addMsg('assistant',r.text,r.sources)} fin.dataset.txt=r.text; if(tts){ const b=document.createElement('button'); b.className='btn'; b.dataset.speak=''; b.style.cssText='min-height:36px;padding:4px 12px;margin-top:8px;display:flex'; b.textContent='Écouter'; fin.append(b); }
     chatLog.push({role:'assistant',content:r.text});
     if(voiceMode()) speak(r.text);
-  }catch(e){ out.textContent = e&&e.code==='not_granted' ? 'L\'accès à Claude n\'a pas été autorisé.' : e&&e.code==='rate_limited' ? 'Trop de demandes, réessayez dans un moment.' : 'Je n\'ai pas pu répondre. Réessayez.'; chatLog.pop(); }
+  }catch(e){ out.textContent = e&&e.code==='not_granted' ? 'L\'accès à Claude n\'a pas été autorisé.' : e&&e.code==='rate_limited' ? 'Trop de demandes, réessayez dans un moment.' : 'Je n\'ai pas pu répondre. '+(e&&e.message&&e.code==='error'?e.message:'Réessayez.'); chatLog.pop(); }
   finally{ $('#askBtn').disabled=false; }
 }
 const BIG=[['Ligue des champions','Analyse approfondie des prochains matchs de Ligue des champions, avec pronostics classés du plus fiable au moins fiable.'],['Coupe du monde','Analyse approfondie des prochains matchs de Coupe du monde (ou de ses qualifications), avec pronostics classés du plus fiable au moins fiable.'],["Coupe d'Afrique","Analyse approfondie des prochains matchs de la Coupe d'Afrique des nations (ou de ses qualifications), avec pronostics classés du plus fiable au moins fiable."],['Ligue Europa','Analyse approfondie des prochains matchs de Ligue Europa, avec pronostics classés du plus fiable au moins fiable.']];
@@ -1110,7 +1110,7 @@ function standalone(){
       const images=[]; for(const b of (o.images||[])){ try{ images.push({mime:b.type&&/^image\/(jpeg|png|webp)$/.test(b.type)?b.type:'image/jpeg',data:await b64(b)}); }catch(e){} }
       const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,images,web:!!o.webSearch})});
       const d=await r.json().catch(()=>({}));
-      if(!r.ok) throw {code:d.error==='rate_limited'?'rate_limited':'error',message:d.error||'Erreur'};
+      if(!r.ok) throw {code:d.error==='rate_limited'?'rate_limited':'error',message:d.error==='clé manquante'?'Le relais ne trouve pas la clé : son nom doit être exactement GEMINI_KEY dans Cloudflare.':d.error==='gemini_error'?'Gemini a refusé la demande (code '+(d.status||'?')+'). Vérifiez la clé.':(d.error||'Erreur')};
       const out={text:String(d.text||''),sources:Array.isArray(d.sources)?d.sources:[]};
       if(o.onText) try{o.onText({text:out.text})}catch(e){}
       return out;
@@ -1128,7 +1128,7 @@ function standalone(){
   if(SR){
     let rec=null, cb={p:()=>{},f:()=>{},s:()=>{}};
     dict={onPartial:f=>cb.p=f,onFinal:f=>cb.f=f,onState:f=>cb.s=f,
-      start:()=>new Promise((res,rej)=>{ rec=new SR(); rec.lang='fr-FR'; rec.interimResults=true; rec.continuous=true;
+      start:()=>new Promise((res,rej)=>{ rec=new SR(); rec.lang='fr-FR'; rec.interimResults=true; rec.continuous=false;
         rec.onstart=()=>{cb.s({state:'listening'});res()};
         rec.onresult=e=>{ let part=''; for(let i=e.resultIndex;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal) cb.f({text:t}); else part+=t; } if(part) cb.p({text:part}); };
         rec.onerror=e=>{ if(e.error==='not-allowed') rej({code:'not_granted'}); };
