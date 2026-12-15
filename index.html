@@ -799,7 +799,7 @@ Quand on te demande un pronostic, donne-le directement : issue la plus probable 
 Pour chaque pronostic : un niveau de confiance (faible, moyen, élevé), les 2 ou 3 raisons principales, ce qui pourrait le faire échouer, et la date de validité. Sépare les faits vérifiés de tes estimations. Vérifie la date du jour, les blessés, les suspensions et que le match n'est pas déjà joué ou reporté.
 Si une capture montre un ticket, analyse chaque sélection une par une, dis laquelle est la plus risquée et donne ton avis global. Ne présente jamais un pronostic comme certain et rappelle en une courte phrase de ne miser que ce qu'on peut se permettre de perdre quand il est question de paris.`;
 async function refreshAI(){
-  if(!sample){ $('#aiLoad').classList.add('on'); $('#aiStep').textContent='L\'IA n\'est pas disponible dans cet affichage.'; $('#aiSub').textContent='Ouvrez l\'application sur claude.ai pour lancer une actualisation.'; return; }
+  if(!sample){ $('#aiLoad').classList.add('on'); $('#aiStep').textContent='L\'IA n\'est pas disponible dans cet affichage.'; $('#aiSub').textContent='L\'assistant IA n\'est pas encore branché sur ce site.'; return; }
   const today=localDay(), tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
   document.querySelectorAll('[data-refresh]').forEach(b=>b.disabled=true);
   $('#aiLoad').classList.add('on'); const steps=['L\'IA cherche les matchs du jour…','Vérification des horaires et des reports…','Lecture des blessures et suspensions…','Calcul des scénarios et des incertitudes…'];let si=0;$('#aiStep').textContent=steps[0];$('#aiSub').textContent='Recherche web en cours, cela peut prendre une minute.';
@@ -876,7 +876,7 @@ async function ask(q){
   q=q.trim(); const imgs=pending.slice(); if(!q&&!imgs.length) return;
   if(!q) q='Analyse cette capture et donne-moi ton pronostic.';
   const um=addMsg('user',q+(imgs.length?`\n(${imgs.length} capture${imgs.length>1?'s':''} jointe${imgs.length>1?'s':''})`:'')); $('#askIn').value=''; pending=[]; renderThumbs();
-  if(!sample){ addMsg('assistant','L\'assistant a besoin de Claude : ouvrez l\'application sur claude.ai pour l\'utiliser.'); return; }
+  if(!sample){ addMsg('assistant','L\'assistant IA n\'est pas encore branché sur ce site. Il le sera très bientôt.'); return; }
   const out=addMsg('assistant',imgs.length?'Je regarde la capture…':'Je cherche les infos…'); $('#askBtn').disabled=true;
   const ctx=MATCHES.map(m=>({match:`${m.h.n} - ${m.a.n}`,competition:(COMPS[m.comp]||{}).n,coup_envoi_utc:m.ko,estimation:{dom:m.p.h,nul:m.p.d,ext:m.p.a,confiance:m.conf},buts_attendus:m.xg,faits:m.facts.map(f=>f[0]),absents:m.abs,facteurs:m.factors}));
   chatLog.push({role:'user',content:q+(imgs.length?' [capture(s) jointe(s) à ce message]':'')});
@@ -1097,6 +1097,47 @@ if(saved&&Array.isArray(saved.MATCHES)&&saved.dataDate>SNAP_DATE){ const ok=save
 history=store.get('hist',[]); seedHistory(); store.set('hist',history);
 labDefault(); saveTicket(); route();
 setTimeout(()=>$('#splash').classList.add('off'), RM?0:1000);
+
+// ===== Version site (GitHub Pages) : IA via le relais Gemini, voix et micro du navigateur =====
+const AI_URL_DEFAULT='';
+function aiUrl(){ const q=new URLSearchParams(location.search).get('ai'); if(q&&/^https:\/\/[\w.-]+\.workers\.dev\/?$/.test(q)) store.set('aiUrl',q); return store.get('aiUrl','')||AI_URL_DEFAULT; }
+const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
+function standalone(){
+  const url=aiUrl();
+  if(url){
+    const call=async(input,o={})=>{
+      const messages=typeof input==='string'?[{role:'user',content:input}]:input;
+      const images=[]; for(const b of (o.images||[])){ try{ images.push({mime:b.type&&/^image\/(jpeg|png|webp)$/.test(b.type)?b.type:'image/jpeg',data:await b64(b)}); }catch(e){} }
+      const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,images,web:!!o.webSearch})});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok) throw {code:d.error==='rate_limited'?'rate_limited':'error',message:d.error||'Erreur'};
+      const out={text:String(d.text||''),sources:Array.isArray(d.sources)?d.sources:[]};
+      if(o.onText) try{o.onText({text:out.text})}catch(e){}
+      return out;
+    };
+    sample=call;
+    sample.json=async(p,o={})=>{ const r=await call(p+'\nRéponds uniquement avec le JSON demandé, sans texte autour.',o); const t=r.text; const a=t.indexOf('{'), z=t.lastIndexOf('}'); if(a<0||z<a) throw {message:'Réponse illisible.'}; return JSON.parse(t.slice(a,z+1)); };
+    sample.limits=async()=>({webSearch:true,images:true});
+    $('#webWrap').hidden=false; canImg=true; $('#attachBtn').hidden=false; $('#tShotBtn').hidden=false;
+  }
+  if('speechSynthesis' in window){
+    tts={speak:(text,o={})=>new Promise(res=>{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang='fr-FR'; const v=speechSynthesis.getVoices().find(v=>/^fr/i.test(v.lang)); if(v) u.voice=v; u.onend=u.onerror=()=>res(); speechSynthesis.speak(u); })};
+    $('#voiceWrap').hidden=false;
+  }
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(SR){
+    let rec=null, cb={p:()=>{},f:()=>{},s:()=>{}};
+    dict={onPartial:f=>cb.p=f,onFinal:f=>cb.f=f,onState:f=>cb.s=f,
+      start:()=>new Promise((res,rej)=>{ rec=new SR(); rec.lang='fr-FR'; rec.interimResults=true; rec.continuous=true;
+        rec.onstart=()=>{cb.s({state:'listening'});res()};
+        rec.onresult=e=>{ let part=''; for(let i=e.resultIndex;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal) cb.f({text:t}); else part+=t; } if(part) cb.p({text:part}); };
+        rec.onerror=e=>{ if(e.error==='not-allowed') rej({code:'not_granted'}); };
+        rec.onend=()=>cb.s({state:'idle'}); rec.start(); }),
+      stop:async()=>{ if(rec) rec.stop(); }};
+    $('#micBtn').hidden=false;
+  }
+  dls={save:async({filename,data})=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(data); a.download=filename; document.body.append(a); a.click(); a.remove(); }};
+}
 (async()=>{
   try{ if(window.claude&&window.claude.use){
     const s=await window.claude.use('sample'); if(s){ sample=s; try{ const l=await s.limits(); if(l&&l.webSearch) $('#webWrap').hidden=false; if(l&&l.images){ canImg=true; $('#attachBtn').hidden=false; $('#tShotBtn').hidden=false; } }catch(e){} }
@@ -1112,7 +1153,7 @@ setTimeout(()=>$('#splash').classList.add('off'), RM?0:1000);
     if(d&&u){ const id=await u.id(); if(id){ db=d; uid=id; loadShared(); const snap=await db.collection(`data/users/${uid}/hist`).get(); const remote=(snap.docs||[]).map(x=>x.data()).filter(x=>x&&x.key);
       for(const r of remote){ const i=history.findIndex(h=>h.key===r.key); if(i<0) history.push({...r}); else if(r.res&&!history[i].res) history[i]={...r}; }
       store.set('hist',history); if(location.hash==='#modele') renderModel(); } }
-  } }catch(e){}
+  } else standalone(); }catch(e){}
 })();
 if('serviceWorker' in navigator && !window.claude){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 }
