@@ -1099,7 +1099,7 @@ labDefault(); saveTicket(); route();
 setTimeout(()=>$('#splash').classList.add('off'), RM?0:1000);
 
 // ===== Version site (GitHub Pages) : IA via le relais Gemini, voix et micro du navigateur =====
-const AI_URL_DEFAULT='';
+const AI_URL_DEFAULT='https://gunball-ia.yerafilaouattara.workers.dev/';
 function aiUrl(){ const q=new URLSearchParams(location.search).get('ai'); if(q&&/^https:\/\/[\w.-]+\.workers\.dev\/?$/.test(q)) store.set('aiUrl',q); return store.get('aiUrl','')||AI_URL_DEFAULT; }
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
 function standalone(){
