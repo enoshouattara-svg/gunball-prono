@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gunball Prono AI</title>
+<meta name="claude:search" content="Application d'analyse football au style d'appli sportive : bandeau défilant des matchs, terrain animé avec passes, cartes de match aux couleurs des clubs et fiche match à onglets avec scénarios, statistiques, compositions et explications. On y actualise les matchs du jour par IA, on déplace les joueurs dans un labo tactique, on suit la fiabilité des estimations et on discute avec un assistant. On peut parler au micro, demander des analyses approfondies de Ligue des champions, Coupe du monde ou CAN, composer un ticket et voir sa vraie chance de passer, demander des pronostics sur n'importe quel match ou envoyer une capture d'écran à analyser. Comprend un bilan public des pronostics gagnés et perdus, une carte de ticket à partager en image et des défis de pronostics entre amis avec classement. Ressemble à FotMob ou OneFootball.">
+<meta name="theme-color" content="#0a1020">
+<meta name="view-transition" content="same-origin">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0a1020;--bg2:#0f1730;--card:#141e3a;--card2:#1c2850;--line:rgba(150,180,255,.12);--ink:#f3f6ff;--mute:#9aa8cc;--acc:#2f7bff;--hot:#ff6a00;--coral:#ff7a6b;--grad:linear-gradient(120deg,#ff6a00,#ff7a6b);--blue:#2f6bff;--cyan:#1fc8e3;--green:#21c46b;--red:#ff3b4e;--yel:#ffd23f;--r:16px;--ease:cubic-bezier(.2,.8,.2,1)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+@media(min-width:821px){body{padding-bottom:0}}
+h1,h2,h3{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:800;line-height:1.02;margin:0}
+h1{font-size:clamp(40px,7vw,76px);font-style:italic;text-transform:uppercase;letter-spacing:-.5px}
+h2{font-size:clamp(28px,3.4vw,40px);text-transform:uppercase}
+h3{font-size:21px}
+p{margin:0}
+a{color:var(--cyan)}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px;border-radius:6px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw,env(safe-area-inset-left,0px))}
+.band{padding-block:clamp(22px,3.5vw,44px)}
+.mute{color:var(--mute)}.small{font-size:13.5px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;position:relative}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:3px 9px;border-radius:6px;background:var(--card2)}
+.tag.fact{background:rgba(33,196,107,.16);color:#5fe39a}
+.tag.est{background:rgba(31,200,227,.14);color:#6fe3f5}
+.tag.warn{background:rgba(255,210,63,.14);color:var(--yel)}
+.tag.bad{background:rgba(255,59,78,.15);color:#ff8090}
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 18px;border-radius:12px;border:0;background:var(--card2);font-weight:700;text-decoration:none;color:var(--ink);transition:transform .18s var(--ease),background .2s}
+.btn:hover{background:#25336a}
+.btn:active{transform:scale(.96)}
+.btn.main{background:var(--grad);color:#fff;box-shadow:0 6px 20px rgba(255,106,0,.28)}
+.btn.main:hover{filter:brightness(1.08)}
+.btn.hot{background:var(--yel);color:#1a1400}
+.btn[disabled]{opacity:.55;cursor:wait}
+.btn .rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.35);transform:scale(0);animation:rip .6s ease-out forwards;pointer-events:none}
+@keyframes rip{to{transform:scale(4);opacity:0}}
+input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+
+/* en-tête, bandeau défilant, navigation */
+header.top{position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+header.top .bar{display:flex;align-items:center;gap:14px;min-height:58px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-family:"Barlow Condensed";font-weight:800;font-style:italic;font-size:25px;text-transform:uppercase}
+.logo b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+nav.tabs{display:flex;gap:2px;margin-left:auto;position:relative}
+nav.tabs a{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;color:var(--mute);font-size:12.5px;font-weight:700;padding:8px 12px;min-width:66px;transition:color .25s}
+nav.tabs a svg{width:22px;height:22px;transition:transform .3s var(--ease)}
+nav.tabs a[aria-current=page]{color:var(--ink)}
+nav.tabs a[aria-current=page] svg{color:var(--hot);transform:translateY(-2px) scale(1.12)}
+.tbadge[hidden]{display:none}
+.tbadge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;display:grid;place-items:center;padding:0 4px;animation:pop .4s var(--ease)}
+.leg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line);animation:up .35s var(--ease) both}
+.leg.weak{background:linear-gradient(90deg,rgba(255,59,78,.12),transparent);border-radius:10px;padding-inline:10px}
+.leg input{width:5.2em;min-height:40px;padding:6px 8px}
+.ring{--p:0;width:150px;height:150px;border-radius:50%;background:conic-gradient(var(--c,var(--acc)) calc(var(--p)*1%),var(--card2) 0);display:grid;place-items:center;transition:--p 1s}
+.ring b{width:118px;height:118px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-family:'Barlow Condensed';font-size:40px;font-weight:800}
+.mic-on{background:var(--red)!important;color:#fff;animation:blink 1.2s infinite}
+.btn.hotb{background:var(--coral);color:#fff}
+.btn.hotb:hover{background:#ff8450}
+.win{color:#5fe39a}.loss{color:#ff8090}
+.lb{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);animation:up .35s var(--ease) both}
+.lb .rk{font-family:'Barlow Condensed';font-weight:800;font-size:26px;text-align:center}
+.lb.top .rk{color:var(--coral)}
+.pick3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.pick3 button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-weight:800;transition:background .2s,transform .15s}
+.pick3 button:active{transform:scale(.95)}
+.pick3 button[aria-pressed=true]{background:var(--grad);border-color:transparent;color:#fff}
+.pick3 button:disabled{opacity:.5;cursor:not-allowed}
+.add{min-height:34px;width:34px;padding:0;border-radius:9px;font-size:20px;line-height:1}
+.add[aria-pressed=true]{background:var(--green);color:#04110a}
+nav.tabs .ind{position:absolute;bottom:0;height:3px;border-radius:3px;background:var(--grad);transition:left .35s var(--ease),width .35s var(--ease)}
+@media(max-width:820px){
+ nav.tabs a{font-size:11px!important}
+ nav.tabs{position:fixed;left:0;right:0;bottom:0;margin:0;justify-content:space-around;background:var(--bg);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));z-index:40}
+ nav.tabs a{min-width:0;flex:1;padding:7px 2px;font-size:11.5px}
+ nav.tabs .ind{top:0;bottom:auto}
+}
+.ticker{overflow:hidden;border-top:1px solid var(--line);background:var(--bg2)}
+.ticker .tr{display:flex;width:max-content;animation:tick 38s linear infinite}
+.ticker:hover .tr{animation-play-state:paused}
+.ticker a{display:flex;align-items:center;gap:8px;padding:8px 18px;text-decoration:none;color:var(--ink);font-size:13.5px;font-weight:600;white-space:nowrap;border-right:1px solid var(--line)}
+.ticker a .t{color:var(--coral);font-weight:800}
+.ticker a .t.live{color:var(--red)}
+@keyframes tick{to{transform:translateX(-50%)}}
+.stale{background:var(--yel);color:#1a1400}
+.stale .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-block:8px;font-size:14.5px;font-weight:600}
+.stale .btn{background:#1a1400;color:var(--yel)}
+
+/* vues et transitions */
+main>section{display:none}
+main>section.on{display:block}
+.st{animation:up .55s var(--ease) both;animation-delay:calc(var(--i,0)*70ms)}
+@keyframes up{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+::view-transition-old(root){animation:vtOut .22s ease-in both}
+::view-transition-new(root){animation:vtIn .38s var(--ease) both}
+@keyframes vtOut{to{opacity:0;transform:translateX(calc(var(--dir,1)*-28px))}}
+@keyframes vtIn{from{opacity:0;transform:translateX(calc(var(--dir,1)*36px))}}
+::view-transition-group(*){animation-duration:.45s;animation-timing-function:var(--ease)}
+
+/* hero */
+.hero{position:relative;overflow:hidden;background:#0f5c3a}
+.hero .pitch{position:absolute;inset:0;width:100%;height:100%}
+.hero .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,16,32,.94) 0%,rgba(10,16,32,.78) 42%,rgba(10,16,32,.1) 75%)}
+@media(max-width:820px){.hero .shade{background:linear-gradient(180deg,rgba(10,16,32,.25) 0%,rgba(10,16,32,.9) 62%)}}
+.hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px;align-items:end;min-height:min(78vh,620px);padding-block:clamp(24px,5vw,56px)}
+@media(max-width:820px){.hero .wrap{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:200px}}
+.hero .date{display:inline-block;background:var(--grad);color:#fff;font-weight:800;font-size:14px;padding:5px 10px;border-radius:6px;text-transform:uppercase}
+.hero p.lead{font-size:18px;color:#d5d9e2;margin-top:14px;max-width:32em}
+.kpis{display:flex;gap:26px;margin-top:22px;flex-wrap:wrap}
+.kpi b{display:block;font-family:"Barlow Condensed";font-size:46px;line-height:1;font-weight:800}
+.kpi span{font-size:13px;color:var(--mute)}
+.feat{display:block;text-decoration:none;color:var(--ink);border-radius:var(--r);overflow:hidden;background:var(--card);border:1px solid var(--line);transition:transform .3s var(--ease)}
+.feat:hover{transform:translateY(-4px)}
+.feat .split{display:grid;grid-template-columns:1fr 1fr;height:120px;position:relative}
+.feat .split div{display:grid;place-items:center}
+.feat .split div:last-child{clip-path:polygon(18% 0,100% 0,100% 100%,0 100%);margin-left:-18%}
+.feat .vs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--bg);color:var(--ink);font-family:"Barlow Condensed";font-weight:800;font-size:20px;padding:6px 10px;border-radius:8px}
+.feat .body{padding:14px 16px}
+.pass{fill:none;stroke:#fff;stroke-width:2.5;stroke-dasharray:7 9;opacity:.75}
+
+/* cartes de match */
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.chip{flex:none;display:flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:14px;min-height:44px;color:var(--ink);text-decoration:none;transition:background .25s,border-color .25s,transform .15s}
+.chip:active{transform:scale(.95)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.mlist{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));margin-top:14px}
+.mcard{display:block;text-decoration:none;color:var(--ink);overflow:hidden;padding:0;transition:transform .3s var(--ease),border-color .3s}
+.mcard:hover{transform:translateY(-5px);border-color:rgba(255,255,255,.22)}
+.mcard .stripe{display:flex;height:6px}.mcard .stripe i{flex:1}
+.mcard .in{padding:14px 16px 16px}
+.mcard .tm{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:10px}
+.mcard .tm strong{font-size:16px}
+.mcard .pct{font-family:"Barlow Condensed";font-weight:800;font-size:24px}
+.pbar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--card2);gap:2px;margin-top:14px}
+.pbar i{display:block;height:100%;width:0;transition:width 1s var(--ease)}
+.plabels{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute);margin-top:6px}
+.status{font-size:12.5px;font-weight:800;text-transform:uppercase}
+.status.live{color:var(--red)}.status.soon{color:var(--hot)}.status.done{color:var(--mute)}
+.status.live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:6px;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.2}}
+
+/* fiche match */
+.mhead{position:relative;overflow:hidden;color:#fff}
+.mhead .bgL,.mhead .bgR{position:absolute;top:0;bottom:0;width:62%}
+.mhead .bgL{left:0;clip-path:polygon(0 0,100% 0,78% 100%,0 100%);animation:wipeL .7s var(--ease) both}
+.mhead .bgR{right:0;clip-path:polygon(22% 0,100% 0,100% 100%,0 100%);animation:wipeR .7s var(--ease) both}
+@keyframes wipeL{from{transform:translateX(-100%)}}
+@keyframes wipeR{from{transform:translateX(100%)}}
+.mhead .dim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.55))}
+.mhead .wrap{position:relative}
+.score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;text-align:center}
+.score h2{font-size:clamp(22px,4.4vw,42px);text-shadow:0 2px 12px rgba(0,0,0,.45)}
+.score .mid{font-family:"Barlow Condensed";font-weight:800;font-size:44px;background:var(--bg);border-radius:12px;padding:4px 14px;color:var(--ink)}
+.mtabs{position:sticky;top:59px;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.mtabs .wrap{display:flex;gap:4px;overflow-x:auto;position:relative;scrollbar-width:none}
+.mtabs button{flex:none;background:none;border:0;padding:14px 14px;min-height:48px;font-weight:800;color:var(--mute);text-transform:uppercase;font-size:14px;transition:color .25s}
+.mtabs button[aria-selected=true]{color:var(--ink)}
+.mtabs .ind{position:absolute;bottom:0;height:3px;background:var(--grad);border-radius:3px;transition:left .35s var(--ease),width .35s var(--ease)}
+#mBody{overflow-x:clip}
+.pane{animation:paneIn .42s var(--ease) both}
+.pane.l{animation-name:paneInL}
+@keyframes paneIn{from{opacity:0;transform:translateX(40px)}}
+@keyframes paneInL{from{opacity:0;transform:translateX(-40px)}}
+.bars .r{display:grid;grid-template-columns:3em minmax(0,1fr) 3em;gap:10px;align-items:center;margin:14px 0 4px;font-size:15px;font-weight:700}
+.bars .r b:last-child{text-align:right}
+.bars .lab{text-align:center;font-size:13px;color:var(--mute);margin-top:-2px}
+.bars .duo{display:flex;gap:4px;height:10px}
+.bars .duo div{flex:1;display:flex;background:var(--card2);border-radius:5px;overflow:hidden}
+.bars .duo div:first-child{justify-content:flex-end}
+.bars .duo i{display:block;height:100%;width:0;transition:width 1s var(--ease)}
+.scen .s{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 4.2em;gap:10px;align-items:center;margin:12px 0}
+.track{position:relative;height:14px;border-radius:7px;background:var(--card2)}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;transition:width 1.1s var(--ease)}
+.track u{position:absolute;top:-4px;bottom:-4px;border-left:2px solid #fff;border-right:2px solid #fff;border-radius:3px;text-decoration:none;opacity:.8}
+ul.clean{list-style:none;padding:0;margin:8px 0 0}
+ul.clean li{padding:9px 0 9px 22px;position:relative;border-bottom:1px solid var(--line)}
+ul.clean li:last-child{border-bottom:0}
+ul.clean li::before{content:"";position:absolute;left:2px;top:17px;width:9px;height:9px;border-radius:2px;background:var(--c,var(--cyan))}
+.form{display:flex;gap:5px}
+.form b{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;font-size:13px;color:#04110a}
+.gauge{display:flex;gap:6px}.gauge i{flex:1;height:8px;border-radius:4px;background:var(--card2)}
+.pitchbox{max-width:520px;margin:0 auto}
+.dot{animation:pop .5s var(--ease) both;transform-box:fill-box;transform-origin:center}
+@keyframes pop{from{transform:scale(0);opacity:0}}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.gbars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:170px;margin-top:12px}
+.gbars>div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center}
+.gbars i{display:block;border-radius:6px 6px 2px 2px;background:var(--cyan);margin-top:4px;height:0;transition:height .9s var(--ease)}
+
+/* chargement IA */
+.ai-load{display:none;align-items:center;gap:14px;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-top:16px}
+.ai-load.on{display:flex}
+.bounce{width:34px;height:34px;flex:none;position:relative}
+.bounce i{position:absolute;left:9px;width:16px;height:16px;border-radius:50%;background:#fff;animation:bnc .7s cubic-bezier(.5,0,.5,1) infinite alternate}
+.bounce b{position:absolute;bottom:0;left:7px;width:20px;height:4px;border-radius:50%;background:rgba(255,255,255,.25)}
+@keyframes bnc{from{top:0}to{top:14px}}
+
+/* labo */
+.lab{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px}
+@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}}
+#labPitch{touch-action:none;width:100%;height:auto;display:block;border-radius:14px}
+#labPitch .pl{cursor:grab}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-weight:700;transition:background .2s,color .2s,transform .15s}
+.seg button:active{transform:scale(.95)}
+.seg button[aria-pressed=true]{background:var(--grad);border-color:transparent;color:#fff}
+
+/* modèle */
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mute);font-weight:700;font-size:13px}
+.big{font-family:"Barlow Condensed";font-weight:800;font-size:56px;line-height:1}
+
+/* assistant */
+.chat{display:flex;flex-direction:column;gap:10px;min-height:280px;max-height:60vh;overflow-y:auto;padding:4px}
+.msg{max-width:85%;padding:11px 14px;border-radius:14px;white-space:pre-wrap;animation:up .35s var(--ease) both}
+.msg.u{align-self:flex-end;background:var(--grad);color:#fff;border-bottom-right-radius:4px}
+.msg.a{align-self:flex-start;background:var(--card2);border-bottom-left-radius:4px}
+.msg.a .src{display:block;margin-top:8px;font-size:13px}
+form.ask{display:flex;gap:10px;margin-top:14px}
+form.ask input{flex:1}
+@media(max-width:600px){form.ask{flex-wrap:wrap}form.ask #askIn{flex:1 1 100%;order:-1}form.ask #askBtn{flex:1}}
+
+/* écran de lancement */
+#splash{position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:var(--grad);transition:clip-path .6s var(--ease);clip-path:inset(0 0 0 0)}
+#splash.off{clip-path:inset(0 0 100% 0)}
+#splash p{font-family:"Barlow Condensed";font-weight:800;font-style:italic;font-size:44px;text-transform:uppercase;color:#fff;animation:up .6s var(--ease) both}
+#splash .ball{width:56px;height:56px;margin:0 auto 8px;border-radius:50%;background:#fff;animation:roll .9s var(--ease) both}
+@keyframes roll{from{transform:translateX(-60vw) rotate(-540deg)}}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:13.5px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:12.5px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div id="splash" role="presentation"><div><div class="ball"></div><p>Gunball Prono AI</p></div></div>
+
+<header class="top">
+<div class="wrap bar">
+<a class="logo" href="#accueil" aria-label="Gunball Prono AI, accueil"><svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#fff"/><path d="M20 11l7 5-3 8h-8l-3-8z" fill="#0b0d12"/><path d="M20 11V3M27 16l8-3M24 24l5 7M16 24l-5 7M13 16l-8-3" stroke="#0b0d12" stroke-width="2.2"/></svg><span>Gunball <b>Prono AI</b></span></a>
+<nav class="tabs" aria-label="Navigation principale">
+<a href="#accueil" data-v="accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>Accueil</a>
+<a href="#analyse" data-v="analyse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Match</a>
+<a href="#ticket" data-v="ticket"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 5h16v4a3 3 0 000 6v4H4v-4a3 3 0 000-6z"/><path d="M14 5v14" stroke-dasharray="2 2"/></svg>Ticket<b class="tbadge" id="tBadge" hidden></b></a>
+<a href="#defis" data-v="defis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0zM17 6h3v2a3 3 0 01-3 3M7 6H4v2a3 3 0 003 3"/></svg>Défis</a>
+<a href="#modele" data-v="modele"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Bilan</a>
+<a href="#assistant" data-v="assistant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg>Assistant</a>
+<span class="ind" aria-hidden="true"></span>
+</nav></div>
+<div class="ticker" aria-label="Matchs du jour"><div class="tr" id="ticker"></div></div>
+</header>
+<div id="stale" class="stale" hidden><div class="wrap"><span id="staleTxt"></span><button class="btn" data-refresh>Actualiser</button></div></div>
+
+<main>
+<section id="v-accueil">
+<div class="hero">
+<svg class="pitch" id="heroPitch" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+<div class="shade"></div>
+<div class="wrap">
+<div>
+<span class="date st" id="heroDate"></span>
+<h1 class="st" style="--i:1;margin-top:14px">Les matchs du jour, expliqués.</h1>
+<p class="lead st" style="--i:2">Faits vérifiés, estimations et incertitudes, match par match.</p>
+<div class="row st" style="--i:3;margin-top:20px"><a class="btn main" id="heroGo" href="#analyse">Voir l'analyse</a><button class="btn" data-refresh>Actualiser les matchs</button></div>
+<div class="ai-load" id="aiLoad" role="status" aria-live="polite"><div class="bounce" aria-hidden="true"><i></i><b></b></div><div><b id="aiStep">Recherche des matchs du jour…</b><div class="small mute" id="aiSub">Cela peut prendre une minute.</div></div></div>
+<div class="kpis st" style="--i:4" id="kpis"></div>
+</div>
+<div class="st" style="--i:3" id="feat"></div>
+</div></div>
+
+<div class="band"><div class="wrap">
+<div class="row" style="justify-content:space-between"><h2>Au programme</h2><span class="small mute" id="dayLabel"></span></div>
+<div class="chips" id="compChips" role="group" aria-label="Filtrer par compétition" style="margin-top:12px"></div>
+<div class="mlist" id="matchRail"></div>
+</div></div>
+
+<div class="band" style="background:var(--bg2)"><div class="wrap grid g2">
+<div class="card st" style="--i:2"><h3>Buts attendus par match</h3><p class="small mute" style="margin-top:4px">Estimation du modèle, pas un fait.</p><div id="trendBars" style="margin-top:10px"></div></div>
+<div class="card st" style="--i:3"><h3>Mes équipes</h3><p class="small mute" style="margin-top:4px">Touchez une équipe pour la suivre : ses matchs passent en premier.</p><div class="chips" id="followChips" style="flex-wrap:wrap;margin-top:12px"></div>
+<h3 style="margin-top:20px">Faits marquants vérifiés</h3><ul class="clean" id="factList"></ul></div>
+</div></div>
+</section>
+
+<section id="v-analyse">
+<div class="mhead" id="mHead"></div>
+<div class="mtabs"><div class="wrap" role="tablist" id="mTabs" aria-label="Sections du match"></div></div>
+<div class="wrap band" id="mBody"></div>
+</section>
+
+<section id="v-ticket"><div class="wrap band">
+<h2 class="st">Mon ticket</h2>
+<p class="mute st" style="--i:1;margin-top:6px;max-width:62ch">Ajoutez des pronostics avec le bouton + des fiches match, écrivez-les vous-même ou envoyez une capture de votre ticket : l'application calcule la vraie chance qu'il passe et montre la sélection qui risque de tout faire tomber.</p>
+<div class="grid g2" style="margin-top:18px;align-items:start">
+<div class="card st" style="--i:2"><div class="row" style="justify-content:space-between"><h3>Sélections</h3><button class="btn" id="tClear" style="min-height:40px">Vider</button></div>
+<div id="tLegs"></div>
+<form id="tAdd" class="grid" style="gap:8px;margin-top:14px"><b class="small">Ajouter une sélection à la main</b><input id="tMatch" placeholder="Match, ex. PSG – Lens" aria-label="Match"><div class="row" style="flex-wrap:nowrap"><input id="tSel" placeholder="Pronostic, ex. plus de 2,5 buts" aria-label="Pronostic" style="flex:1"><input id="tOdd" inputmode="decimal" placeholder="Cote" aria-label="Cote (facultatif)" style="width:5.5em"></div><button class="btn">Ajouter</button></form>
+<div class="row" style="margin-top:14px"><label class="btn main" id="tShotBtn" hidden>Lire une capture de ticket<input type="file" id="tShot" accept="image/png,image/jpeg,image/webp" style="position:absolute;left:-9999px"></label><button class="btn" id="tAI">Avis de l'IA sur ce ticket</button></div>
+<div class="row" style="margin-top:10px"><button class="btn hotb" id="tCard">Créer la carte à partager</button><button class="btn" id="tPub" hidden>Publier dans le bilan public</button></div>
+<p class="small" id="tPubMsg" style="margin-top:8px" hidden></p>
+<div class="ai-load" id="tLoad" role="status" aria-live="polite"><div class="bounce" aria-hidden="true"><i></i><b></b></div><div><b id="tStep">Lecture du ticket…</b></div></div>
+</div>
+<div class="card st" style="--i:3;text-align:center"><h3>Chance que le ticket passe</h3><div style="display:grid;place-items:center;margin:18px 0"><div class="ring" id="tRing"><b id="tPct">—</b></div></div><p id="tOne" style="font-weight:700"></p><p class="small mute" id="tOdds" style="margin-top:6px"></p><div id="tTip" style="margin-top:14px;text-align:left"></div><p class="small mute" style="margin-top:12px;text-align:left">Calcul : on multiplie les chances de chaque sélection (en supposant qu'elles sont indépendantes). Chaque sélection ajoutée fait baisser la chance totale. Pariez seulement ce que vous pouvez perdre.</p></div>
+</div>
+<div class="card" id="cardBox" style="margin-top:14px" hidden><div class="row" style="justify-content:space-between"><h3>Carte « Ticket du jour »</h3><button class="btn" id="cardClose" style="min-height:40px">Fermer</button></div>
+<div class="grid g2" style="margin-top:12px;align-items:start"><img id="cardImg" alt="Carte du ticket à partager" style="width:100%;max-width:340px;border-radius:14px;display:block;margin:auto">
+<div><p>Partagez-la en statut WhatsApp, sur TikTok ou Facebook. Chaque partage fait connaître l'appli.</p><div class="row" style="margin-top:12px"><button class="btn main" id="cardDl" hidden>Télécharger l'image</button><button class="btn" id="cardTxt">Copier le texte du ticket</button></div><p class="small mute" id="cardHint" style="margin-top:10px">Sur téléphone, vous pouvez aussi rester appuyé sur l'image pour l'enregistrer.</p></div></div></div>
+<div class="card st" style="--i:4;margin-top:14px" id="tAdvice" hidden><h3>Avis de l'IA</h3><p id="tAdviceTxt" style="margin-top:8px;white-space:pre-wrap"></p></div>
+<p class="small mute st" style="--i:5;margin-top:16px">Suivez la fiabilité des estimations dans le <a href="#modele">bilan du modèle</a>.</p>
+</div></section>
+
+<section id="v-defis"><div class="wrap band">
+<h2 class="st">Défis entre amis</h2>
+<p class="mute st" style="--i:1;margin-top:6px;max-width:62ch">Concours gratuit, sans argent : choisissez 1 (victoire à domicile), N (nul) ou 2 (victoire à l'extérieur) pour chaque match du jour avant le coup d'envoi. 3 points par bon choix. Qui sera le meilleur de la semaine ?</p>
+<p class="small st" id="dNote" style="--i:1;margin-top:8px;color:var(--yel)" hidden></p>
+<div class="grid g2" style="margin-top:18px;align-items:start">
+<div class="card st" style="--i:2"><h3>Mes choix du jour</h3><div id="dPicks"></div></div>
+<div class="card st" style="--i:3"><div class="row" style="justify-content:space-between"><h3>Classement</h3><div class="seg" id="dScope"><button data-scope="week" aria-pressed="true">Semaine</button><button data-scope="all" aria-pressed="false">Général</button></div></div><div id="dBoard" style="margin-top:8px"></div><p class="small mute" style="margin-top:10px">Pour inviter vos amis, partagez l'appli depuis le bouton Partager de claude.ai en leur donnant le droit de participer.</p></div>
+</div>
+<div class="card st" style="--i:4;margin-top:14px" id="dAdmin" hidden><h3>Résultats officiels (organisateur)</h3><p class="small mute">Saisissez le score final après chaque match : les points sont calculés pour tout le monde, et le bilan public se met à jour.</p><div id="dRes" style="margin-top:8px"></div></div>
+</div></section>
+
+<section id="v-labo"><div class="wrap band">
+<h2 class="st">Labo tactique</h2>
+<p class="mute st" style="--i:1;margin-top:6px;max-width:60ch">Choisissez une formation, déplacez les joueurs du doigt et lancez un style de jeu pour voir le bloc bouger.</p>
+<div class="lab" style="margin-top:18px">
+<svg id="labPitch" class="st" style="--i:2" viewBox="0 0 680 1000" role="img" aria-label="Terrain tactique interactif"></svg>
+<div class="grid" style="align-content:start">
+<div class="card st" style="--i:3"><h3>Formation</h3><div class="seg" id="formSeg" style="margin-top:10px"></div></div>
+<div class="card st" style="--i:4"><h3>Style de jeu</h3><div class="seg" id="styleSeg" style="margin-top:10px"></div><p class="small mute" id="styleTxt" style="margin-top:12px"></p></div>
+<div class="card st" style="--i:5"><h3>Composition probable</h3><select id="labLoad" style="width:100%;margin-top:10px" aria-label="Composition à charger"></select><div class="row" style="margin-top:12px"><button class="btn" id="labReset">Réinitialiser</button><button class="btn" id="labUndo">Annuler</button></div></div>
+</div></div>
+</div></section>
+
+<section id="v-modele"><div class="wrap band">
+<h2 class="st">Bilan public</h2>
+<p class="mute st" style="--i:1;margin-top:6px;max-width:62ch">Tous les pronostics publiés avant le match, gagnés ou perdus. Rien n'est effacé ni modifié après coup : c'est ce qui fait la différence avec les canaux qui cachent leurs pertes.</p>
+<div class="grid g3 st" style="--i:2;margin-top:16px" id="pubKpis"></div>
+<div class="card st" style="--i:3;margin-top:14px"><div class="row" style="justify-content:space-between"><h3>Historique public</h3><button class="btn" id="pubShare" style="min-height:40px">Carte du bilan</button></div><div id="pubList" style="margin-top:8px"></div></div>
+<h2 class="st" style="--i:4;margin-top:34px">Bilan du modèle</h2>
+<p class="mute st" style="--i:1;margin-top:6px;max-width:62ch">Chaque estimation est gardée. Saisissez le score réel après le match : l'application vérifie si l'issue la plus probable était juste et calcule le score de Brier (0 = parfait).</p>
+<div class="grid g3 st" style="--i:2;margin-top:18px" id="modelKpis"></div>
+<div class="card st" style="--i:3;margin-top:14px"><h3>Calibration</h3><p class="small mute">Quand le modèle annonce environ X %, l'issue arrive-t-elle environ X % du temps ? Il faut une dizaine de matchs terminés pour que ce graphique ait du sens.</p><div id="calib" style="margin-top:12px"></div></div>
+<div class="card st" style="--i:4;margin-top:14px"><h3>Historique</h3><div class="scroll" style="margin-top:8px;overflow-x:auto"><table class="stack" id="histTable"><thead><tr><th>Match</th><th>Date</th><th>Estimation</th><th>Score réel</th><th>Verdict</th></tr></thead><tbody></tbody></table></div><p class="small mute" id="histNote" style="margin-top:10px"></p></div>
+</div></section>
+
+<section id="v-assistant"><div class="wrap band" style="max-width:860px">
+<h2 class="st">Assistant foot</h2>
+<p class="mute st" style="--i:1;margin-top:6px">Demandez un pronostic sur n'importe quel match, écrivez vos propres matchs ou envoyez une capture d'écran (programme, ticket, classement) : l'assistant cherche les infos à jour et vous répond.</p>
+<div class="st" style="--i:2;margin-top:14px"><b class="small">Analyses approfondies des grandes compétitions</b><div class="seg" id="bigComp" style="margin-top:8px"></div></div>
+<div class="seg st" id="sugg" style="--i:2;margin-top:12px"></div>
+<div class="card st" style="--i:3;margin-top:14px"><div class="chat" id="chat" aria-live="polite"></div>
+<div id="thumbs" class="row" style="margin-top:12px;gap:8px"></div>
+<form class="ask" id="askForm"><label class="btn" id="attachBtn" title="Joindre une capture" style="padding:10px 14px" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M21 17l-5-5-8 7"/></svg><span style="position:absolute;left:-9999px">Joindre une capture d'écran</span><input type="file" id="askFile" accept="image/png,image/jpeg,image/webp,image/gif" multiple style="position:absolute;left:-9999px"></label><label for="askIn" style="position:absolute;left:-9999px">Votre question</label><input id="askIn" autocomplete="off" placeholder="Ex. : pronostic PSG – Lens ce soir ?"><button type="button" class="btn" id="micBtn" hidden aria-pressed="false" aria-label="Parler au micro" style="padding:10px 14px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button><button class="btn main" id="askBtn">Envoyer</button></form>
+<p class="small" id="micState" style="margin-top:8px;color:var(--acc);font-weight:700" hidden></p>
+<div class="row small mute" style="margin-top:10px;gap:18px">
+<label class="row" style="gap:8px" id="webWrap" hidden><input type="checkbox" id="askWeb" checked style="min-height:auto;width:20px;height:20px"> Infos à jour du web</label>
+<label class="row" style="gap:8px">Cote minimum <input id="minOdd" inputmode="decimal" style="width:4.6em;min-height:36px;padding:4px 8px" aria-label="Cote minimum"></label>
+<label class="row" style="gap:8px"><input type="checkbox" id="askDeep" style="min-height:auto;width:20px;height:20px"> Analyse approfondie (plus lente)</label>
+<label class="row" style="gap:8px" id="voiceWrap" hidden><input type="checkbox" id="askVoice" style="min-height:auto;width:20px;height:20px"> Mode vocal : envoi auto et réponse lue</label>
+</div>
+</div>
+</div></section>
+</main>
+
+<footer><div class="wrap band small" style="padding-block:24px">Gunball Prono AI est un outil d'information et d'analyse sportive. Les pronostics et estimations ne sont jamais des certitudes : pariez seulement ce que vous pouvez vous permettre de perdre. Écussons stylisés, non officiels.</div></footer>
+
+<script>
+{
+/* ================= DONNÉES DU JOUR (instantané vérifié) ================= */
+const SNAP_DATE = '2026-12-15';
+const SNAP_TIME = '17:30 GMT';
+const COMPS = {
+  efl:{n:'Coupe de la Ligue anglaise',s:'EFL Cup',f:'eng'},
+  cdr:{n:'Coupe du Roi',s:'Copa del Rey',f:'esp'},
+  ci:{n:"Coupe d'Italie",s:'Coppa Italia',f:'ita'},
+  spl:{n:'Saudi Pro League',s:'Saudi Pro League',f:'ksa'}
+};
+let MATCHES = [
+ {id:'city-bradford',comp:'efl',stage:'Quart de finale, match unique',ko:'2026-12-15T20:00:00Z',venue:'Etihad Stadium, Manchester',
+  h:{n:'Manchester City',c:'#6cabdd',c2:'#1c2c5b'},a:{n:'Bradford City',c:'#7a263a',c2:'#f9b233'},
+  p:{h:76,d:15,a:9,spread:7},xg:[2.6,0.9],conf:3,
+  idx:{h:[90,70,78,72,60,70],a:[55,52,74,50,70,85]},
+  form:{h:null,a:null},
+  facts:[['Bradford est 5e de la 3e division anglaise.','Toffeeweb'],['Bradford n\'a plus perdu en championnat depuis octobre.','Toffeeweb'],['Floyd Samba a été titulaire lors des deux tours précédents de cette coupe.','Previews du match']],
+  abs:{h:['Kovačić (manque de rythme, incertain)'],a:['Bobby Pointon','Tyreik Wright','Zac Hadi','Antoni Sarcevic']},
+  lu:{h:{f:'4-2-3-1',p:['Rulli','Nunes','Reis','Dias','O\'Reilly','Lewis','Bouaddi','Foden','Cherki','Allan','Samba']},a:{f:'3-4-2-1',p:['?','?','?','?','?','?','?','?','Humphrys','Beesley','?']}},
+  factors:['Écart de niveau de deux divisions, même avec des remplaçants côté City.','Maresca a annoncé une large rotation : l\'écart se réduit.','Bradford marque régulièrement et arrive en bonne série.'],
+  missing:['Compositions officielles (publiées environ une heure avant).','Composition probable complète de Bradford.','Série précise des 5 derniers matchs de chaque équipe.'],
+  contra:['En match unique de coupe, une équipe très remaniée peut être surprise.','La série d\'invincibilité de Bradford montre une vraie solidité.'],
+  src:[['Yahoo Sports','https://sports.yahoo.com/articles/man-city-xi-vs-bradford-112804314.html'],['Man City, conférence de Maresca','https://www.mancity.com/news/mens/enzo-maresca-bradford-city-preview-1-63932838'],['Khelnow','https://khelnow.com/football/manchester-city-vs-bradford-city-preview-carabao-cup-202612'],['Toffeeweb','https://www.toffeeweb.com/manchester-city-v-bradford-city-betting-tips-carabao-cup-15-12-2026/']]},
+ {id:'zaragoza-barca',comp:'cdr',stage:'16e de finale, match unique',ko:'2026-12-15T20:00:00Z',venue:'Ibercaja Estadio, Saragosse',
+  h:{n:'Real Saragosse',c:'#1f4fb8',c2:'#ffffff'},a:{n:'FC Barcelone',c:'#a50044',c2:'#004d98'},
+  p:{h:14,d:20,a:66,spread:8},xg:[1.1,2.3],conf:2,
+  idx:{h:[52,55,60,58,72,90],a:[86,66,72,62,48,70]},
+  form:{h:null,a:null},
+  facts:[['Le Barça a gagné les 10 dernières confrontations.','Sports Mole'],['Saragosse n\'a plus battu le Barça depuis 2007.','LiveScore'],['Stade annoncé à guichets fermés.','Previews du match']],
+  abs:{h:['Hugo Barrachina (blessure musculaire)','Tachi (cheville)'],a:['Pedri (aine)','Lamine Yamal (ischio-jambiers)','Andreas Christensen','Frenkie de Jong','Roony Bardghji','Xavi Espart (pas encore autorisé à rejouer)']},
+  lu:{h:{f:'4-2-3-1',p:['Westerveld','Sangalli','Iranzo','González','Escudero','Terrer','Ademo','Jardi','Díez','Ureña','Sans']},a:{f:'4-3-3',p:['Livaković','Cancelo','Campos','Eric','Balde','Gavi','Fariñas','Bernal','Bisiwu','Jesús','Gordon']}},
+  factors:['Écart de niveau important, même sans Pedri ni Yamal.','Le Barça aligne beaucoup de jeunes du centre de formation.','Saragosse annonce un match offensif devant son public.'],
+  missing:['Compositions officielles.','Les sources ne s\'accordent pas sur le gardien du Barça.'],
+  contra:['Une défense remaniée concède plus d\'occasions.','L\'ambiance d\'un stade plein pèse souvent en coupe.'],
+  src:[['Sports Mole','https://www.sportsmole.co.uk/football/barcelona/copa-del-rey/preview/zaragoza-vs-barcelona-prediction-team-news-lineups_611138.html'],['Barca Blaugranes','https://www.barcablaugranes.com/barcelona-copa-del-rey/140936/real-zaragoza-barcelona-copa-del-rey-team-news-squad-list'],['LiveScore','https://www.livescore.com/en/news/football/more/real-zaragoza-vs-barcelona-copa-del-rey-preview-predictions-team-news-and-tv-info-everything-barca/']]},
+ {id:'bologna-palermo',comp:'ci',stage:'8e de finale, match unique',ko:'2026-12-15T20:00:00Z',venue:'Stadio Renato Dall\'Ara, Bologne',
+  h:{n:'Bologne',c:'#9f1d35',c2:'#1a2d5a'},a:{n:'Palerme',c:'#f29ac2',c2:'#111111'},
+  p:{h:46,d:29,a:25,spread:10},xg:[1.35,0.95],conf:2,
+  idx:{h:[68,70,62,58,55,65],a:[58,64,76,56,62,70]},
+  form:{h:null,a:null},
+  facts:[['Palerme est en tête de la Serie B.','Sporticily'],['Lewis Ferguson, Emil Holm et Jay Enem sont absents côté Bologne.','Fantacalcio'],['Palladino serait suspendu pour ce match de coupe.','Previews du match']],
+  abs:{h:['Lewis Ferguson (quadriceps)','Emil Holm','Jay Enem','Vitík (incertain)'],a:['Joronen (épaule)','Bani','Pierozzi','Strefezza','Estévez']},
+  lu:{h:{f:'3-4-2-1',p:['Pessina','Heggem','Casale','Helland','Zortea','?','?','Miranda','Bernardeschi','Mbangula','Piccoli']},a:{f:'4-2-3-1',p:['Fortin','Cassandro','Peda','Barba','Bozzolan','Gomes','Segre','Gyasi','Palumbo','Vavassori','Gabrielloni']}},
+  factors:['Bologne joue à domicile avec un effectif de Serie A.','Les deux équipes font tourner leur effectif.','Palerme est en forme mais ménage ses titulaires pour le championnat.'],
+  missing:['Compositions officielles : les compositions probables varient beaucoup selon les sources.','Confirmation de la suspension de l\'entraîneur.'],
+  contra:['Palerme, leader de Serie B, a un niveau proche du bas de Serie A.','Sans plusieurs cadres, Bologne perd en créativité.'],
+  src:[['Fantacalcio','https://www.fantacalcio.it/news/calcio-italia/coppa-italia/15_12_2026/coppa-italia-le-probabili-formazioni-di-bologna-palermo-e-dove-vederla-in-tv-502065'],['Sporticily','https://www.sporticily.it/bologna-palermo-probabili-formazioni-chance-per-gyasi-barba-e-bozzolan-dal-1/'],['Goal Italia','https://www.goal.com/it/notizie/formazioni-bologna-palermo-le-ultime-sulla-partita-e-dove-vederla-in-tv-e-streaming/bltbbfe4548247f145e']]},
+ {id:'cartagena-sevilla',comp:'cdr',stage:'16e de finale, match unique',ko:'2026-12-15T20:00:00Z',venue:'Cartagonova, Carthagène',
+  h:{n:'FC Carthagène',c:'#111111',c2:'#ffffff'},a:{n:'Séville FC',c:'#ffffff',c2:'#d7002a'},
+  p:{h:31,d:29,a:40,spread:11},xg:[1.15,1.3],conf:1,
+  idx:{h:[60,66,92,62,64,88],a:[70,60,52,58,50,62]},
+  form:{h:['V','V','V','V','V'],a:null},
+  facts:[['Carthagène reste sur 7 victoires consécutives.','Andalucía Información'],['Carthagène est invaincu à domicile cette saison.','Neko Deportes'],['En 2017-2018, Séville avait éliminé Carthagène 7-0 sur l\'ensemble des deux matchs.','Neko Deportes']],
+  abs:{h:['Marco Carrascal'],a:['Alfon','Carmona','Marcão','Miguel Sierra','Isaac Romero (ischio-jambiers)','Agoumé et Kike Salas (repos)']},
+  lu:{h:{f:'4-4-2',p:['Jhafets Reyes','Perejón','Lohr','Baz','Nacho Martínez','Álex Guti','Clavería','De Blasis','Iban Ribeiro','Dacosta','Marcelo']},a:{f:'4-3-3',p:['Fran González','Adrián Pérez','Sangante','Iker Muñoz','Julio Díaz','Manu Bueno','Guridi','?','Peque','Robbie Ure','Ejuke']}},
+  factors:['Séville aligne une équipe de remplaçants avec de nombreux absents.','Carthagène est dans sa meilleure période de la saison.','Le niveau de base reste supérieur côté Séville.'],
+  missing:['Compositions officielles.','Le milieu de Séville diffère selon les sources.'],
+  contra:['La qualité individuelle de Séville peut faire la différence, même remanié.','L\'écart entre deux 2017 et aujourd\'hui rend l\'historique peu utile.'],
+  src:[['Andalucía Información','https://www.andaluciainformacion.es/sevilla/sevilla-deportes/alineacion-probable-sevilla-cartagena-copa/202612142000373565683.html'],['Neko Deportes','https://nekodeportes.com/cartagena-sevilla-copa-del-rey-previa/'],['Futeros','https://futeros.com/cartagena-sevilla-alineaciones-probables-horario-canal-y-donde-ver-en-tv-y-online-el-partido-de-dieciseisavos-de-final-de-la-copa-del-rey/']]},
+ {id:'ahli-ettifaq',comp:'spl',stage:'Championnat',ko:'2026-12-15T17:30:00Z',venue:'Djeddah (stade à confirmer)',
+  h:{n:'Al-Ahli',c:'#0a7a3d',c2:'#ffffff'},a:{n:'Al-Ettifaq',c:'#0b6b3a',c2:'#c8102e'},
+  p:{h:60,d:20,a:20,spread:9},xg:[2.0,1.1],conf:2,
+  idx:{h:[80,68,74,70,66,72],a:[62,58,60,60,64,66]},
+  form:{h:null,a:null},
+  facts:[['Al-Ahli est 4e avec 31 points après 15 matchs.','Sports Mole'],['Al-Ettifaq est 7e avec 22 points.','Sports Mole'],['Al-Ahli a gagné ses 7 matchs à domicile cette saison.','Previews du match']],
+  abs:{h:['Roger Ibañez (incertain)','Zakaria Hawsawi (incertain)','Saleh Abu Al-Shamat (incertain)'],a:['Jordan Larsson (ischio-jambiers, absent ou incertain)','Rayane Messi','Madallah Al-Olayan']},
+  lu:null,
+  factors:['Série parfaite d\'Al-Ahli à domicile.','Neuf points d\'écart au classement.','Un modèle publié donne environ 60 % de victoire à domicile.'],
+  missing:['Aucune composition probable fiable trouvée.','Le stade diffère selon les sources.'],
+  contra:['Les blessés d\'Al-Ahli pourraient ne pas revenir.','Al-Ettifaq a déjà fait des résultats à l\'extérieur.'],
+  src:[['Sports Mole','https://www.sportsmole.co.uk/football/al-ahli/preview/al-ahli-vs-al-ettifaq-prediction-team-news-lineups_573042.html'],['Fubo','https://fubo.tv/news/soccer/saudi-pro-league/al-ahli-vs-al-ettifaq-live-stream-how-to-watch-saudi-league-dec-15-2026']]}
+];
+const IDX_LABELS = ['Attaque','Défense','Forme','Profondeur','Absences*','Motivation'];
+
+
+/* ================= OUTILS ================= */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store = {get(k,d){try{const v=localStorage.getItem('gb_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('gb_'+k,JSON.stringify(v))}catch(e){}}};
+const localDay = (d=new Date()) => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const frDate = iso => { const [y,m,d]=String(iso).split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); };
+const shortDate = iso => { const [y,m,d]=String(iso).split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}); };
+const hhmm = iso => new Date(iso).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const safeUrl = u => /^https:\/\//.test(String(u||'')) ? String(u) : null;
+const lum = hex => { const h=String(hex).replace('#',''); const f=h.length===3?h.split('').map(c=>c+c).join(''):h.padEnd(6,'0'); const [r,g,b]=[0,2,4].map(i=>parseInt(f.slice(i,i+2),16)/255); return .2126*r+.7152*g+.0722*b; };
+const onCol = hex => lum(hex)>.6?'#0b0d12':'#ffffff';
+let dataDate = SNAP_DATE, dataTime = SNAP_TIME, aiSourced = false;
+
+function flag(code,w=24){
+  const h=Math.round(w*0.68), r=`<rect width="30" height="20" rx="3"`;
+  const body = {
+    eng:`${r} fill="#fff"/><path d="M12.5 0h5v20h-5zM0 7.5h30v5H0z" fill="#ce1124"/>`,
+    esp:`${r} fill="#c60b1e"/><rect y="5" width="30" height="10" fill="#ffc400"/>`,
+    ita:`${r} fill="#fff"/><path d="M0 3a3 3 0 013-3h7v20H3a3 3 0 01-3-3z" fill="#009246"/><path d="M20 0h7a3 3 0 013 3v14a3 3 0 01-3 3h-7z" fill="#ce2b37"/>`,
+    ksa:`${r} fill="#006c35"/><path d="M8 8h14M8 10.5h14" stroke="#fff" stroke-width="1.2"/><path d="M9 14h12" stroke="#fff" stroke-width="1"/>`,
+    fra:`${r} fill="#fff"/><path d="M0 3a3 3 0 013-3h7v20H3a3 3 0 01-3-3z" fill="#0055a4"/><path d="M20 0h7a3 3 0 013 3v14a3 3 0 01-3 3h-7z" fill="#ef4135"/>`,
+    ger:`${r} fill="#ffce00"/><path d="M0 3a3 3 0 013-3h24a3 3 0 013 3v4H0z" fill="#000"/><rect y="7" width="30" height="6" fill="#dd0000"/>`,
+  }[code] || `${r} fill="#3a4052"/><circle cx="15" cy="10" r="5" fill="none" stroke="#fff" stroke-width="1.5"/>`;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 30 20" aria-hidden="true" style="flex:none;border-radius:3px">${body}</svg>`;
+}
+function crest(t,size=44){
+  const ini = t.n.replace(/^(FC|Real|Al-)\s?/,'').split(/[\s-]/).filter(Boolean).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  return `<svg width="${size}" height="${Math.round(size*1.1)}" viewBox="0 0 60 66" aria-hidden="true" style="flex:none"><path d="M30 2l26 8v20c0 17-11 28-26 34C15 58 4 47 4 30V10z" fill="${esc(t.c)}" stroke="#fff" stroke-width="3"/><path d="M30 2l26 8v20c0 17-11 28-26 34z" fill="${esc(t.c2)}"/><text x="30" y="41" text-anchor="middle" font-family="Barlow Condensed,Inter,sans-serif" font-size="24" font-weight="800" fill="#fff" stroke="rgba(0,0,0,.5)" stroke-width="3" paint-order="stroke">${esc(ini)}</text></svg>`;
+}
+function statusOf(m){
+  const now=Date.now(), k=new Date(m.ko).getTime();
+  if (isNaN(k)) return {t:'Horaire à confirmer',c:'soon'};
+  if (now < k){ const h=(k-now)/36e5; return {t: h<1 ? `Dans ${Math.max(1,Math.round(h*60))} min` : h<24 ? hhmm(m.ko) : `${new Date(m.ko).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} ${hhmm(m.ko)}`, c:'soon', up:true}; }
+  if (now < k+115*6e4) return {t:'En cours',c:'live'};
+  return {t:'Terminé',c:'done'};
+}
+function countUp(el,to,suffix=''){
+  if (!el) return; if (RM){el.textContent=to+suffix;return}
+  const t0=performance.now(), d=1000;
+  const step=t=>{const p=Math.min(1,(t-t0)/d); el.textContent=Math.round(to*(1-(1-p)**3))+suffix; if(p<1) requestAnimationFrame(step)};
+  requestAnimationFrame(step);
+}
+function grow(root){ requestAnimationFrame(()=>requestAnimationFrame(()=>{ root.querySelectorAll('[data-w]').forEach(e=>e.style.width=e.dataset.w); root.querySelectorAll('[data-h]').forEach(e=>e.style.height=e.dataset.h); root.querySelectorAll('[data-n]').forEach(e=>countUp(e,+e.dataset.n,e.dataset.s||'')); })); }
+const pbar = m => `<div class="pbar" role="img" aria-label="Estimation : ${m.p.h} % ${esc(m.h.n)}, ${m.p.d} % nul, ${m.p.a} % ${esc(m.a.n)}"><i data-w="${m.p.h}%" style="background:${esc(barCol(m.h))}"></i><i data-w="${m.p.d}%" style="background:#5b6275"></i><i data-w="${m.p.a}%" style="background:${esc(barCol(m.a,m.h))}"></i></div>`;
+const barCol = (t,other) => { const c = lum(t.c)>.85||lum(t.c)<.06 ? t.c2 : t.c; if(other){ const o=barCol(other); if(o===c) return lum(t.c2)>.85?'#ff6a2b':t.c2; } return lum(c)>.85||lum(c)<.06 ? '#ff6a2b' : c; };
+const confTag = c => `<span class="tag ${c>=3?'fact':c===2?'warn':'bad'}">Confiance ${c>=3?'élevée':c===2?'moyenne':'faible'}</span>`;
+
+/* ================= TERRAIN ================= */
+function pitchSVG(){
+  const W=680,H=1000;
+  let s=`<rect width="${W}" height="${H}" rx="14" fill="#14794a"/>`;
+  for(let i=0;i<10;i++) if(i%2) s+=`<rect y="${i*100}" width="${W}" height="100" fill="#11693f"/>`;
+  s+=`<g fill="none" stroke="rgba(255,255,255,.8)" stroke-width="3"><rect x="30" y="30" width="620" height="940" rx="2"/><path d="M30 500h620"/><circle cx="340" cy="500" r="80"/><rect x="150" y="30" width="380" height="150"/><rect x="250" y="30" width="180" height="55"/><rect x="150" y="820" width="380" height="150"/><rect x="250" y="915" width="180" height="55"/><path d="M270 180a80 80 0 0 0 140 0M270 820a80 80 0 0 1 140 0"/></g><circle cx="340" cy="500" r="5" fill="#fff"/>`;
+  return s;
+}
+function positions(f, side){
+  const lines=String(f).split('-').map(Number), out=[[340, side==='h'?935:65]];
+  const n=lines.length;
+  lines.forEach((cnt,li)=>{const y=side==='h'? 840-li*(360/Math.max(1,n-1)) : 160+li*(360/Math.max(1,n-1)); for(let k=0;k<cnt;k++){const x=80+(k+1)*(520/(cnt+1)); out.push([x,y])}});
+  return out;
+}
+/* terrain animé de l'accueil : une action de jeu en boucle */
+function heroPitch(){
+  const svg=$('#heroPitch'); if(!svg) return;
+  const m=MATCHES[0]||{h:{c:'#ff6a2b',c2:'#fff'},a:{c:'#fff',c2:'#000'}};
+  const cH=barCol(m.h), cA=lum(m.a.c)>.85?m.a.c:barCol(m.a,m.h);
+  let s=`<rect width="1200" height="640" fill="#14794a"/>`;
+  for(let i=0;i<12;i++) if(i%2) s+=`<rect x="${i*100}" width="100" height="640" fill="#11693f"/>`;
+  s+=`<g fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3"><rect x="40" y="30" width="1120" height="580"/><path d="M600 30v580"/><circle cx="600" cy="320" r="90"/><rect x="40" y="150" width="170" height="340"/><rect x="990" y="150" width="170" height="340"/><rect x="40" y="235" width="60" height="170"/><rect x="1100" y="235" width="60" height="170"/></g>`;
+  const pts=[[620,470],[760,360],[700,200],[880,250],[960,330],[1080,310]];
+  const path='M'+pts.map(p=>p.join(' ')).join(' L ');
+  s+=`<path class="pass" d="${path}" id="passPath"/>`;
+  const reds=[[620,470],[760,360],[700,200],[880,250],[960,330],[560,300],[480,420]];
+  const blues=[[820,420],[900,170],[1000,420],[1040,250],[1120,320],[740,520]];
+  s+=reds.map(([x,y],i)=>`<g class="dot" style="animation-delay:${200+i*60}ms"><circle cx="${x}" cy="${y}" r="15" fill="${esc(cH)}" stroke="#fff" stroke-width="3"/></g>`).join('');
+  s+=blues.map(([x,y],i)=>`<g class="dot" style="animation-delay:${500+i*60}ms"><circle cx="${x}" cy="${y}" r="15" fill="${esc(cA)}" stroke="#0b0d12" stroke-width="3"/></g>`).join('');
+  s+=`<circle id="heroBall" r="9" fill="#fff" stroke="#0b0d12" stroke-width="2.5" cx="620" cy="470"/>`;
+  svg.innerHTML=s;
+  if(RM) return;
+  const p=$('#passPath'), ball=$('#heroBall'), L=p.getTotalLength();
+  p.style.strokeDasharray=`${L}`; p.style.strokeDashoffset=`${L}`;
+  let t0=null; cancelAnimationFrame(heroPitch.raf);
+  const loop=t=>{ if(!$('#heroBall')) return; if(t0==null) t0=t; const T=((t-t0)%6500)/5200; const q=Math.min(1,T); const e=q<.5?2*q*q:1-(-2*q+2)**2/2; const pt=p.getPointAtLength(e*L); ball.setAttribute('cx',pt.x); ball.setAttribute('cy',pt.y); p.style.strokeDashoffset=String(L*(1-e)); if(document.visibilityState==='visible'&&$('#v-accueil').classList.contains('on')) heroPitch.raf=requestAnimationFrame(loop); else heroPitch.raf=0; };
+  heroPitch.raf=requestAnimationFrame(loop);
+}
+
+/* ================= ACCUEIL ================= */
+let follow = store.get('follow',[]), compFilter = null;
+const isF = m => +(follow.includes(m.h.n)||follow.includes(m.a.n));
+function renderTicker(){
+  const items=MATCHES.map(m=>{const s=statusOf(m);return `<a href="#match-${esc(m.id)}">${flag((COMPS[m.comp]||{}).f,20)}<span>${esc(m.h.n)} – ${esc(m.a.n)}</span><span class="t ${s.c==='live'?'live':''}">${esc(s.t)}</span></a>`}).join('');
+  $('#ticker').innerHTML=items+items.replace(/<a /g,'<a tabindex="-1" aria-hidden="true" ');
+}
+function renderHome(){
+  const today = localDay();
+  $('#heroDate').textContent = (aiSourced?'Actualisé · ':'') + shortDate(dataDate);
+  $('#dayLabel').textContent = `Analyses valables le ${frDate(dataDate)}${aiSourced?'':' · '+dataTime}`;
+  const st=$('#stale');
+  if (today !== dataDate){ st.hidden=false; $('#staleTxt').textContent=`Ces analyses datent du ${shortDate(dataDate)}, nous sommes le ${shortDate(today)}.`; } else st.hidden=true;
+  const comps=[...new Set(MATCHES.map(m=>m.comp))];
+  $('#compChips').innerHTML = `<button class="chip" data-comp="" aria-pressed="${!compFilter}">Tous</button>` + comps.map(c=>{const C=COMPS[c]||{n:c,f:''};return `<button class="chip" data-comp="${esc(c)}" aria-pressed="${compFilter===c}">${flag(C.f,22)}${esc(C.s||C.n)}</button>`}).join('');
+  let list = MATCHES.filter(m=>!compFilter||m.comp===compFilter).slice().sort((x,y)=>(isF(y)-isF(x)) || (new Date(x.ko)-new Date(y.ko)));
+  $('#matchRail').innerHTML = list.map((m,i)=>{const s=statusOf(m),C=COMPS[m.comp]||{s:m.comp,f:''};return `
+   <a class="card mcard st" style="--i:${i}" href="#match-${esc(m.id)}">
+    <div class="stripe"><i style="background:${esc(m.h.c)}"></i><i style="background:${esc(m.h.c2)}"></i><i style="background:${esc(m.a.c)}"></i><i style="background:${esc(m.a.c2)}"></i></div>
+    <div class="in">
+    <div class="row" style="justify-content:space-between"><span class="row small" style="gap:8px">${flag(C.f,20)}<b>${esc(C.s)}</b></span><span class="status ${s.c}">${esc(s.t)}</span></div>
+    <div class="tm">${crest(m.h,34)}<strong>${esc(m.h.n)}</strong><span class="pct" style="color:${esc(barCol(m.h))}">${m.p.h}%</span></div>
+    <div class="tm">${crest(m.a,34)}<strong>${esc(m.a.n)}</strong><span class="pct" style="color:${esc(barCol(m.a,m.h))}">${m.p.a}%</span></div>
+    ${pbar(m)}
+    <div class="plabels"><span>${esc(m.stage)}</span><span>Nul ${m.p.d} %</span></div>
+    </div></a>`}).join('') || '<p class="mute">Aucun match pour ce filtre.</p>';
+  grow($('#matchRail'));
+  const up=MATCHES.filter(m=>statusOf(m).up).length;
+  $('#kpis').innerHTML = [[MATCHES.length,'matchs'],[comps.length,'compétitions'],[up,'à venir']].map(k=>`<div class="kpi"><b data-n="${k[0]}">0</b><span>${k[1]}</span></div>`).join('');
+  grow($('#kpis'));
+  const f=list.find(m=>statusOf(m).up)||list[0];
+  if(f){ const C=COMPS[f.comp]||{s:f.comp,f:''}; $('#feat').innerHTML=`<a class="feat" href="#match-${esc(f.id)}"><div class="split"><div style="background:${esc(f.h.c)}">${crest(f.h,56)}</div><div style="background:${esc(f.a.c)}">${crest(f.a,56)}</div><span class="vs">${esc(statusOf(f).t)}</span></div><div class="body"><div class="row small" style="gap:8px">${flag(C.f,20)}<b>À la une · ${esc(C.s)}</b></div><h3 style="margin-top:6px;font-size:26px">${esc(f.h.n)} – ${esc(f.a.n)}</h3>${pbar(f)}<div class="plabels"><span>${f.p.h} %</span><span>Nul ${f.p.d} %</span><span>${f.p.a} %</span></div></div></a>`; grow($('#feat')); $('#heroGo').href='#match-'+f.id; }
+  const mx=Math.max(...MATCHES.map(m=>m.xg[0]+m.xg[1]),3.5);
+  $('#trendBars').innerHTML = MATCHES.map(m=>{const t=m.xg[0]+m.xg[1];return `<div style="margin:12px 0"><div class="row small" style="justify-content:space-between"><span>${esc(m.h.n)} – ${esc(m.a.n)}</span><b>${t.toFixed(1)}</b></div><div class="track" style="height:10px;margin-top:5px"><i data-w="${(t/mx*100).toFixed(1)}%" style="width:0;background:var(--cyan)"></i></div></div>`}).join('');
+  grow($('#trendBars'));
+  const teams=MATCHES.flatMap(m=>[m.h,m.a]);
+  $('#followChips').innerHTML = teams.map(t=>`<button class="chip" data-follow="${esc(t.n)}" aria-pressed="${follow.includes(t.n)}">${crest(t,22)}${esc(t.n)}</button>`).join('');
+  $('#factList').innerHTML = MATCHES.slice(0,5).map(m=>`<li style="--c:var(--green)">${esc(m.facts[0][0])} <span class="small mute">· ${esc(m.facts[0][1])}</span></li>`).join('');
+  heroPitch();
+}
+
+/* ================= FICHE MATCH ================= */
+const TABS=[['apercu','Aperçu'],['stats','Stats'],['compos','Compos'],['pourquoi','Pourquoi']];
+let curTab='apercu', curMatch=null;
+function poisson(l,k){let p=Math.exp(-l);for(let i=1;i<=k;i++)p*=l/i;return p}
+function scorelines(m){ const arr=[];for(let i=0;i<=4;i++)for(let j=0;j<=4;j++)arr.push([i,j,poisson(m.xg[0],i)*poisson(m.xg[1],j)]); return arr.sort((a,b)=>b[2]-a[2]).slice(0,4); }
+function goalsChart(m){
+  const tot=[];for(let k=0;k<=6;k++){let p=0;for(let i=0;i<=k;i++)p+=poisson(m.xg[0],i)*poisson(m.xg[1],k-i);tot.push(p)}
+  tot[6]=Math.max(0,1-tot.slice(0,6).reduce((a,b)=>a+b,0)); const mx=Math.max(...tot);
+  return `<div class="gbars" role="img" aria-label="Probabilité estimée du nombre total de buts">${tot.map((p,k)=>`<div><span class="small">${Math.round(p*100)} %</span><i data-h="${(p/mx*120).toFixed(0)}px" style="transition-delay:${k*60}ms"></i><span class="small mute" style="margin-top:4px">${k===6?'6+':k}</span></div>`).join('')}</div><p class="small mute" style="margin-top:8px">Total de buts sur 90 minutes. Estimation (loi de Poisson) à partir de ${m.xg[0]} et ${m.xg[1]} buts attendus.</p>`;
+}
+function lineupSVG(m){
+  if(!m.lu) return `<div class="card"><h3>Compositions</h3><p class="mute" style="margin-top:8px">Aucune composition probable fiable pour ce match. Elle apparaîtra ici dès qu'elle sera publiée.</p></div>`;
+  const dots=(side,t,o)=>{const L=m.lu[side];const col=side==='h'?barCol(m.h):barCol(m.a,m.h);return positions(L.f,side).map(([x,y],i)=>{const nm=L.p[i]||'?',unk=nm==='?';return `<g class="dot" style="animation-delay:${o+i*45}ms"><circle cx="${x}" cy="${y}" r="24" fill="${unk?'rgba(255,255,255,.15)':esc(col)}" stroke="#fff" stroke-width="3" ${unk?'stroke-dasharray="5 4"':''}/><text x="${x}" y="${y+48}" text-anchor="middle" font-size="20" font-weight="700" fill="#fff" stroke="rgba(0,0,0,.6)" stroke-width="4" paint-order="stroke">${esc(unk?'à confirmer':nm)}</text></g>`}).join('')};
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h3>Compositions probables</h3><span class="tag warn">Non confirmées</span></div>
+  <p class="small mute" style="margin-top:4px">${esc(m.h.n)} (${esc(m.lu.h.f)}) en bas, ${esc(m.a.n)} (${esc(m.lu.a.f)}) en haut. Pointillés : poste non précisé par les sources.</p>
+  <div class="pitchbox" style="margin-top:12px"><svg viewBox="0 0 680 1000" style="width:100%;height:auto;border-radius:14px" role="img" aria-label="Terrain avec les compositions probables">${pitchSVG()}${dots('a',m.a,100)}${dots('h',m.h,600)}</svg></div></div>`;
+}
+function paneHTML(m,tab){
+  const cH=barCol(m.h), cA=barCol(m.a,m.h);
+  if(tab==='apercu'){
+    const most = m.p.h>=m.p.a&&m.p.h>=m.p.d ? `victoire de ${m.h.n}` : m.p.a>=m.p.d ? `victoire de ${m.a.n}` : 'match nul';
+    return `<div class="grid" style="gap:14px">
+    <div class="card"><div class="row" style="justify-content:space-between"><span class="tag est">Estimation</span>${confTag(m.conf)}</div>
+     <h2 style="margin-top:12px;text-transform:none">Le plus probable : ${esc(most)}, sans certitude.</h2>
+     <div class="scen" style="margin-top:12px">${[[m.h.n,m.p.h,cH],['Match nul',m.p.d,'#5b6275'],[m.a.n,m.p.a,cA]].map(([l,v,c],i)=>`<div class="s"><span class="small"><b>${esc(l)}</b></span><div class="track"><i data-w="${v}%" style="width:0;background:${esc(c)};transition-delay:${i*120}ms"></i><u style="left:${Math.max(0,v-m.p.spread)}%;width:${Math.min(100,v+m.p.spread)-Math.max(0,v-m.p.spread)}%"></u></div><b><span data-n="${v}">0</span> %</b></div>`).join('')}</div>
+     <p class="small mute">Sur 90 minutes. Le cadre blanc montre la marge d'incertitude (environ ± ${m.p.spread} points).</p>
+     <div class="gauge" style="margin-top:14px" aria-label="Confiance ${m.conf} sur 3">${[1,2,3].map(i=>`<i style="background:${i<=m.conf?['','var(--red)','var(--yel)','var(--green)'][m.conf]:''}"></i>`).join('')}</div></div>
+    ${picksCard(m)}
+    <div class="grid g2">
+     <div class="card"><h3>Faits vérifiés</h3><ul class="clean">${m.facts.map(f=>`<li style="--c:var(--green)">${esc(f[0])} <span class="small mute">· ${esc(f[1])}</span></li>`).join('')}</ul></div>
+     <div class="card"><h3>Absents et incertains</h3><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px;margin-top:8px">${['h','a'].map(k=>`<div><b class="small">${esc(m[k].n)}</b><ul class="clean">${(m.abs[k].length?m.abs[k]:['Aucun absent signalé']).map(a=>`<li style="--c:var(--red)" class="small">${esc(a)}</li>`).join('')}</ul></div>`).join('')}</div></div>
+    </div></div>`;
+  }
+  if(tab==='stats'){
+    const sl=scorelines(m);
+    return `<div class="grid g2">
+    <div class="card"><div class="row" style="justify-content:space-between"><h3>Face à face</h3><span class="tag est">Indices estimés</span></div>
+     <div class="row small" style="justify-content:space-between;margin-top:10px"><b style="color:${esc(cH)}">${esc(m.h.n)}</b><b style="color:${esc(cA)}">${esc(m.a.n)}</b></div>
+     <div class="bars">${IDX_LABELS.map((l,i)=>`<div class="r"><b data-n="${m.idx.h[i]}">0</b><div class="duo"><div><i data-w="${m.idx.h[i]}%" style="background:${esc(cH)};transition-delay:${i*80}ms"></i></div><div><i data-w="${m.idx.a[i]}%" style="background:${esc(cA)};transition-delay:${i*80}ms"></i></div></div><b data-n="${m.idx.a[i]}">0</b></div><div class="lab">${l}</div>`).join('')}</div>
+     <p class="small mute" style="margin-top:10px">Indices de 0 à 100 calculés à partir des avant-matchs. *Plus l'indice est haut, moins les absences pèsent. Ce ne sont pas des statistiques officielles.</p></div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h3>Combien de buts ?</h3><span class="tag est">Estimation</span></div>${goalsChart(m)}
+     <h3 style="margin-top:16px">Scores les plus probables</h3><div class="row" style="margin-top:8px">${sl.map(([i,j,p])=>`<span class="tag" style="font-size:16px">${i}-${j} <span class="mute">${Math.round(p*100)} %</span></span>`).join('')}</div>
+     <p class="small mute" style="margin-top:8px">Même le score le plus probable a peu de chances d'arriver exactement.</p>
+     <h3 style="margin-top:18px">Forme récente</h3>${['h','a'].map(k=>`<div style="margin-top:10px"><b class="small">${esc(m[k].n)}</b><div class="form" style="margin-top:6px">${m.form[k]?m.form[k].map((r,i)=>`<b class="dot" style="animation-delay:${i*80}ms;background:${r==='V'?'var(--green)':r==='N'?'#8a90a0':'var(--red)'}">${r}</b>`).join(''):`<span class="small mute">Série détaillée non vérifiée.</span>`}</div></div>`).join('')}</div>
+    </div>`;
+  }
+  if(tab==='compos') return lineupSVG(m) + `<div class="row" style="margin-top:14px"><a class="btn" href="#labo" data-lab="${esc(m.id)}">Ouvrir dans le labo tactique</a></div>`;
+  return `<div class="grid g2">
+   <div class="card"><h3>Facteurs déterminants</h3><ul class="clean">${m.factors.map(f=>`<li style="--c:var(--cyan)">${esc(f)}</li>`).join('')}</ul></div>
+   <div class="card"><h3>Ce qui contredit l'estimation</h3><ul class="clean">${m.contra.map(f=>`<li style="--c:var(--yel)">${esc(f)}</li>`).join('')}</ul></div>
+   <div class="card"><h3>Informations manquantes</h3><ul class="clean">${m.missing.map(f=>`<li style="--c:var(--red)">${esc(f)}</li>`).join('')}</ul></div>
+   <div class="card"><h3>Données et limites</h3><p style="margin-top:8px">Analyse construite à partir des avant-matchs publiés le ${esc(frDate(dataDate))}. Les faits « vérifiés » viennent des sources ci-dessous. Probabilités, indices et buts attendus sont des estimations qui peuvent se tromper, surtout en coupe.</p>
+    <div class="row" style="margin-top:12px">${m.src.map(([n,u])=>{const su=safeUrl(u);return su?`<a class="tag" href="${esc(su)}" target="_blank" rel="noopener">${esc(n)}</a>`:`<span class="tag">${esc(n)}</span>`}).join('')}</div>
+    <div class="row" style="margin-top:14px"><a class="btn main" href="#assistant" data-askabout="${esc(m.id)}">Questionner l'assistant</a></div></div>
+  </div>`;
+}
+function picks(m){
+  const P=(i,j)=>poisson(m.xg[0],i)*poisson(m.xg[1],j); let tot=[0,0,0,0,0,0,0,0,0,0,0], btts=0;
+  for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){const p=P(i,j); if(i+j<=10) tot[i+j]+=p; if(i>0&&j>0) btts+=p;}
+  const cum=k=>tot.slice(0,k+1).reduce((a,b)=>a+b,0);
+  const ph=m.p.h/100,pd=m.p.d/100,pa=m.p.a/100, H=m.h.n, A=m.a.n;
+  const L=[
+    [ph+pd>=pa+pd?`${H} ou nul (double chance)`:`${A} ou nul (double chance)`, Math.max(ph+pd,pa+pd)],
+    [`Moins de 4,5 buts`, cum(4)], [`Plus de 0,5 but`, 1-cum(0)],
+    [`Plus de 1,5 but`, 1-cum(1)], [`Moins de 3,5 buts`, cum(3)],
+    [`Plus de 2,5 buts`, 1-cum(2)], [`Moins de 2,5 buts`, cum(2)],
+    [`Les deux équipes marquent`, btts], [`Les deux équipes ne marquent pas toutes les deux`, 1-btts],
+    [ph>=pa?`Victoire de ${H}`:`Victoire de ${A}`, Math.max(ph,pa)],
+    [`${H} marque au moins 1 but`, 1-poisson(m.xg[0],0)], [`${A} marque au moins 1 but`, 1-poisson(m.xg[1],0)],
+  ];
+  const sc=scorelines(m).slice(0,3).map(([i,j,p])=>[`Score exact ${i}-${j}`,p]);
+  return L.filter(x=>x[1]>=.3&&1/x[1]>=MIN_ODD).sort((a,b)=>b[1]-a[1]).slice(0,8).concat(sc);
+}
+function picksCard(m){
+  const list=picks(m);
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h3>Pronostics classés, du plus fiable au moins fiable</h3><span class="tag est">Estimation</span></div>
+   <ol style="margin:10px 0 0;padding-left:0;list-style:none">${list.map(([t,p],i)=>{const c=p>=.75?'var(--green)':p>=.5?'var(--yel)':p>=.3?'var(--acc)':'var(--red)';return `<li style="display:grid;grid-template-columns:1.6em minmax(0,1fr) 4em 3em 34px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><b class="mute">${i+1}</b><span>${esc(t)}<span class="small mute" style="display:block">cote juste ${fmtOdd(Math.min(99,1/p))}</span></span><div class="track" style="height:8px"><i data-w="${(p*100).toFixed(0)}%" style="width:0;background:${c};transition-delay:${i*50}ms"></i></div><b style="color:${c};text-align:right">${Math.round(p*100)} %</b><button class="btn add" data-addleg="${esc(m.id)}|${i}" aria-pressed="${inTicket(m.h.n+' – '+m.a.n,t)}" aria-label="Ajouter « ${esc(t)} » au ticket">${inTicket(m.h.n+' – '+m.a.n,t)?'✓':'+'}</button></li>`}).join('')}</ol>
+   <p class="small mute" style="margin-top:10px">Calculé à partir des probabilités et des buts attendus du modèle, sur 90 minutes. Seuls les pronostics dont la cote juste atteint ${fmtOdd(MIN_ODD)} sont gardés (réglable dans l'assistant). La cote juste (1 ÷ probabilité) n'est pas la cote du bookmaker, qui est en général un peu plus basse. Les scores exacts sont toujours les moins fiables. Pour les fautes, cartons, corners et buteurs, demandez à l'assistant : il cherche les statistiques récentes.</p>
+   <div class="row" style="margin-top:12px"><a class="btn main" href="#assistant" data-askodds="${esc(m.id)}">Cotes des bookmakers (≥ ${fmtOdd(MIN_ODD)})</a><a class="btn" href="#assistant" data-askpicks="${esc(m.id)}">Fautes, corners et buteurs</a></div></div>`;
+}
+let ticket=store.get('ticket',[]);
+const inTicket=(mt,sel)=>ticket.some(l=>l.match===mt&&l.sel===sel);
+function saveTicket(){ store.set('ticket',ticket); const b=$('#tBadge'); b.hidden=!ticket.length; b.textContent=ticket.length; }
+function renderTicket(){
+  saveTicket();
+  const known=ticket.filter(l=>l.p>0), P=known.reduce((a,l)=>a*l.p,1), odds=ticket.every(l=>l.odd>1)&&ticket.length?ticket.reduce((a,l)=>a*l.odd,1):null;
+  const weak = known.length>1 ? known.reduce((a,l)=>l.p<a.p?l:a) : null;
+  $('#tLegs').innerHTML = ticket.length ? ticket.map((l,i)=>{const v=l.odd>1&&l.p>0?l.p*l.odd-1:null;return `<div class="leg ${l===weak?'weak':''}" style="animation-delay:${i*40}ms"><div><b>${esc(l.sel)}</b><div class="small mute">${esc(l.match)}${l.why?' · '+esc(l.why):''}</div>${l===weak?'<div class="small" style="color:#ff8090;font-weight:700;margin-top:2px">Sélection la plus risquée</div>':''}</div><div class="row" style="gap:6px;flex-wrap:nowrap;justify-content:flex-end"><input aria-label="Chance estimée en %" inputmode="numeric" data-lp="${i}" value="${l.p>0?Math.round(l.p*100):''}" placeholder="%"><button class="btn" data-rm="${i}" style="min-height:40px;padding:6px 10px" aria-label="Retirer">✕</button></div><div class="small mute">${l.p>0?`Chance : ${Math.round(l.p*100)} %`:'Chance inconnue : demandez l\'avis de l\'IA ou saisissez-la'}${l.odd>1?` · cote ${l.odd}`:''}</div>${l.odd>1&&l.odd<MIN_ODD?`<span class="tag bad">Cote sous ${fmtOdd(MIN_ODD)}</span>`:v!=null?`<span class="tag ${v>=0?'fact':'bad'}">${v>=0?'Cote intéressante':'Cote trop basse'}</span>`:'<span></span>'}</div>`}).join('') : '<p class="mute" style="margin-top:10px">Ticket vide. Touchez + sur un pronostic dans une fiche match.</p>';
+  const pct = known.length ? P*100 : null, c = pct==null?'var(--card2)':pct>=60?'var(--green)':pct>=35?'var(--yel)':pct>=15?'var(--acc)':'var(--red)';
+  const ring=$('#tRing'); ring.style.setProperty('--c',c);
+  const from=+ring.dataset.p||0, to=pct||0; ring.dataset.p=to;
+  if(RM){ ring.style.setProperty('--p',to); } else { const t0=performance.now(); const st=t=>{const q=Math.min(1,(t-t0)/800),e=1-(1-q)**3,v=from+(to-from)*e; ring.style.setProperty('--p',v); $('#tPct').textContent=pct==null?'—':Math.round(v)+' %'; if(q<1) requestAnimationFrame(st)}; requestAnimationFrame(st); }
+  $('#tPct').textContent = pct==null?'—':Math.round(pct)+' %';
+  $('#tOne').textContent = pct==null ? '' : pct>0 ? (pct>=20?`Environ ${Math.round(pct/10)} chance${Math.round(pct/10)>1?'s':''} sur 10`:`Environ 1 chance sur ${Math.max(1,Math.round(100/pct))}`) + (known.length<ticket.length?' (sélections sans chance non comptées)':'') : '';
+  $('#tOdds').textContent = odds ? `Cote totale ${odds.toFixed(2)} · le bookmaker estime environ ${Math.round(100/odds)} % de chance` : '';
+  if(weak){ const without=P/weak.p*100; $('#tTip').innerHTML=`<div class="card" style="background:var(--card2)"><b>Conseil :</b> sans « ${esc(weak.sel)} », la chance passe de ${Math.round(pct)} % à <b style="color:var(--green)">${Math.round(without)} %</b>.<div class="row" style="margin-top:10px"><button class="btn" data-rm="${ticket.indexOf(weak)}">Retirer cette sélection</button></div></div>`; } else $('#tTip').innerHTML='';
+}
+async function ticketFromShot(file){
+  if(!sample||!canImg) return;
+  $('#tLoad').classList.add('on'); $('#tStep').textContent='Lecture de la capture et recherche des infos…';
+  try{
+    const img=await shrink(file);
+    const r=await sample.json(`${SYS}\nAujourd'hui : ${localDay()}. Lis le ticket de paris sur la capture. Pour chaque sélection, cherche les infos à jour du match et estime la vraie chance qu'elle passe. Réponds uniquement en JSON : {"legs":[{"match":"Équipe A – Équipe B","sel":"pronostic tel qu'écrit","odd":1.5,"p":0.0 à 1.0,"why":"raison courte"}]}`,{images:[img],webSearch:true,cache:false}).catch(()=>sample.json(`${SYS}\nAujourd'hui : ${localDay()}. Lis le ticket de paris sur la capture et estime la chance de chaque sélection. Réponds uniquement en JSON : {"legs":[{"match":"","sel":"","odd":1.5,"p":0.5,"why":""}]}`,{images:[img],cache:false}));
+    const legs=(r&&Array.isArray(r.legs)?r.legs:[]).slice(0,20).map(l=>({match:String(l.match||'Match').slice(0,80),sel:String(l.sel||'Sélection').slice(0,80),odd:Math.max(0,Math.min(1000,+l.odd||0)),p:Math.max(0,Math.min(1,+l.p||0)),why:String(l.why||'').slice(0,140)}));
+    if(!legs.length) throw 0;
+    ticket=legs; renderTicket(); $('#tStep').textContent=`${legs.length} sélection(s) lue(s).`;
+  }catch(e){ $('#tStep').textContent= e&&e.code==='rate_limited'?'Trop de demandes, réessayez dans un moment.':'Je n\'ai pas pu lire ce ticket. Essayez une capture plus nette.'; }
+}
+async function ticketAdvice(){
+  if(!ticket.length) return; if(!sample){ $('#tAdvice').hidden=false; $('#tAdviceTxt').textContent='L\'IA n\'est disponible que sur claude.ai.'; return; }
+  $('#tLoad').classList.add('on'); $('#tStep').textContent='L\'IA analyse chaque sélection…'; $('#tAdvice').hidden=false; $('#tAdviceTxt').textContent='';
+  try{
+    const r=await sample(`${SYS}\nAujourd'hui : ${localDay()}. Analyse ce ticket sélection par sélection (infos à jour, blessés, horaires, cotes actuelles des bookmakers ; signale toute sélection dont la cote est sous ${fmtOdd(MIN_ODD)} et propose un autre pronostic sur le même match à cote ${fmtOdd(MIN_ODD)} ou plus), donne pour chacune une chance en %, classe-les de la plus sûre à la plus risquée, dis laquelle retirer ou remplacer et par quoi, et termine par la chance globale. Texte simple, sans Markdown.\nTicket : ${JSON.stringify(ticket.map(l=>({match:l.match,pronostic:l.sel,cote:l.odd||null,chance_estimee:l.p?Math.round(l.p*100)+'%':null})))}`,{webSearch:true,cache:false,onText:({text})=>{$('#tAdviceTxt').textContent=text}});
+    $('#tAdviceTxt').textContent=r.text; lastSpeak=r.text; $('#tStep').textContent='Analyse terminée.';
+  }catch(e){ $('#tAdviceTxt').textContent= e&&e.code==='rate_limited'?'Trop de demandes, réessayez dans un moment.':'Je n\'ai pas pu analyser le ticket.'; }
+}
+function moveInd(container,el){ const ind=container.querySelector('.ind'); if(!ind||!el) return; ind.style.left=el.offsetLeft+'px'; ind.style.width=el.offsetWidth+'px'; }
+function showTab(tab,dirLeft){
+  curTab=tab; const m=curMatch; if(!m) return;
+  $('#mTabs').querySelectorAll('button').forEach(b=>{const on=b.dataset.tab===tab;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
+  moveInd($('#mTabs'),$('#mTabs').querySelector(`[data-tab="${tab}"]`));
+  const body=$('#mBody'); body.innerHTML=`<div class="pane ${dirLeft?'l':''}" role="tabpanel" id="pane-${tab}">${paneHTML(m,tab)}</div>`; grow(body);
+}
+function renderMatch(id){
+  const m = MATCHES.find(x=>x.id===id) || MATCHES[0]; curMatch=m;
+  if(!m){ $('#mHead').innerHTML='<div class="wrap band"><h2>Aucun match chargé</h2></div>'; $('#mBody').innerHTML=''; return; }
+  const s=statusOf(m), C=COMPS[m.comp]||{n:m.comp,f:''};
+  $('#mHead').innerHTML = `<div class="bgL" style="background:${esc(m.h.c)}"></div><div class="bgR" style="background:${esc(m.a.c)}"></div><div class="dim"></div>
+   <div class="wrap band">
+   <div class="row small" style="gap:8px;justify-content:center;font-weight:700">${flag(C.f,22)}<span>${esc(C.n)} · ${esc(m.stage)}</span></div>
+   <div class="score" style="margin-top:16px"><div class="st" style="--i:1">${crest(m.h,76)}<h2 style="margin-top:8px">${esc(m.h.n)}</h2></div><div class="st" style="--i:2"><div class="mid">VS</div><div class="status ${s.c}" style="margin-top:8px;color:#fff">${esc(s.t)}</div></div><div class="st" style="--i:3">${crest(m.a,76)}<h2 style="margin-top:8px">${esc(m.a.n)}</h2></div></div>
+   <p class="small" style="text-align:center;margin-top:12px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.6)">${esc(m.venue)} · ${hhmm(m.ko)} (votre heure) · analyse du ${esc(shortDate(dataDate))}</p>
+   <div class="chips" style="justify-content:safe center;margin-top:16px">${MATCHES.map(x=>`<a class="chip" href="#match-${esc(x.id)}" aria-pressed="${x.id===m.id}">${esc(x.h.n)} – ${esc(x.a.n)}</a>`).join('')}</div></div>`;
+  $('#mTabs').innerHTML = TABS.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-controls="pane-${k}" aria-selected="false">${l}</button>`).join('')+'<span class="ind" aria-hidden="true"></span>';
+  showTab(curTab);
+}
+
+/* ================= LABO TACTIQUE ================= */
+const FORMS=['4-3-3','4-2-3-1','4-4-2','3-5-2','3-4-2-1','5-3-2'];
+const STYLES={
+  press:{n:'Pressing haut',t:'Le bloc monte de 18 mètres et resserre les lignes pour récupérer le ballon près du but adverse. Risque : l\'espace laissé dans le dos de la défense.',dy:-170,sq:.78},
+  low:{n:'Bloc bas',t:'L\'équipe recule et réduit les espaces entre les lignes. Elle concède le ballon mais protège sa surface, puis cherche la contre-attaque.',dy:150,sq:.7},
+  wide:{n:'Jeu sur les ailes',t:'Les joueurs écartent le jeu vers les couloirs pour étirer la défense adverse et multiplier les centres.',dy:-40,sq:1.28},
+  counter:{n:'Contre-attaque',t:'Après la récupération, trois joueurs se projettent vite vers l\'avant pendant que le reste du bloc tient sa position.',dy:0,sq:1,counter:true}
+};
+let labF='4-3-3', labNames=null, labPos=[], labHist=[], labStyle=null, labTeam={c:'#2f6bff',n:'Mon équipe'};
+function labDefault(){ labPos=positions(labF,'h').map(p=>[...p]); }
+function drawLab(){
+  const svg=$('#labPitch');
+  const arrows = labStyle ? labPos.map(([x,y],i)=>{if(!i)return'';const [tx,ty]=styleTarget(x,y,i);return `<path d="M${x} ${y}L${tx} ${ty}" stroke="var(--cyan)" stroke-width="3" stroke-dasharray="8 6" opacity=".7" marker-end="url(#arr)"/>`}).join(''):'';
+  svg.innerHTML = `<defs><marker id="arr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#22d3ee"/></marker></defs>${pitchSVG()}${arrows}` + labPos.map(([x,y],i)=>`<g class="pl" data-i="${i}" tabindex="0" role="button" aria-label="Joueur ${i+1}${labNames&&labNames[i]?', '+esc(labNames[i]):''}, déplaçable avec les flèches"><circle cx="${x}" cy="${y}" r="28" fill="${i?esc(labTeam.c):'#ff7a1a'}" stroke="#fff" stroke-width="3"/><text x="${x}" y="${y+7}" text-anchor="middle" font-size="20" font-weight="800" fill="#fff" stroke="rgba(0,0,0,.4)" stroke-width="3" paint-order="stroke">${i+1}</text>${labNames&&labNames[i]&&labNames[i]!=='?'?`<text x="${x}" y="${y+52}" text-anchor="middle" font-size="19" font-weight="600" fill="#fff" stroke="rgba(0,0,0,.6)" stroke-width="4" paint-order="stroke">${esc(labNames[i])}</text>`:''}</g>`).join('');
+}
+function styleTarget(x,y,i){
+  const S=STYLES[labStyle]; if(!S) return [x,y];
+  if(S.counter){ return i>=8 ? [x+(340-x)*.3, Math.max(120,y-330)] : [x,y+20]; }
+  return [340+(x-340)*S.sq, Math.min(950,Math.max(60,y+S.dy*(i?1:.25)))];
+}
+let animId=0;
+function playStyle(){
+  if(!labStyle) return;
+  const from=labPos.map(p=>[...p]), to=labPos.map(([x,y],i)=>i?styleTarget(x,y,i):[x,y]);
+  const id=++animId;
+  if(RM){ labPos=to; drawLab(); return; }
+  const t0=performance.now(), D=1400;
+  const step=t=>{ if(id!==animId) return; let p=Math.min(1,(t-t0)/D); p=p<.5?2*p*p:1-(-2*p+2)**2/2; labPos=from.map(([x,y],i)=>[x+(to[i][0]-x)*p,y+(to[i][1]-y)*p]); drawLab(); if(p<1) requestAnimationFrame(step); else setTimeout(()=>{ if(id!==animId) return; const t1=performance.now(); const back=tt=>{ if(id!==animId) return; let q=Math.min(1,(tt-t1)/D); q=q<.5?2*q*q:1-(-2*q+2)**2/2; labPos=to.map(([x,y],i)=>[x+(from[i][0]-x)*q,y+(from[i][1]-y)*q]); drawLab(); if(q<1) requestAnimationFrame(back); }; requestAnimationFrame(back); },700); };
+  requestAnimationFrame(step);
+}
+function renderLabControls(){
+  $('#formSeg').innerHTML=FORMS.map(f=>`<button data-form="${f}" aria-pressed="${f===labF}">${f}</button>`).join('');
+  $('#styleSeg').innerHTML=Object.entries(STYLES).map(([k,s])=>`<button data-style="${k}" aria-pressed="${k===labStyle}">${s.n}</button>`).join('');
+  $('#styleTxt').textContent = labStyle ? STYLES[labStyle].t : 'Choisissez un style : les flèches montrent les déplacements, puis le bloc s\'anime.';
+  $('#labLoad').innerHTML = '<option value="">Formation libre</option>' + MATCHES.filter(m=>m.lu).flatMap(m=>['h','a'].map(k=>`<option value="${esc(m.id)}|${k}">${esc(m[k].n)} (${esc(m.lu[k].f)})</option>`)).join('');
+}
+function loadLineup(v){
+  if(!v){labNames=null;labTeam={c:'#2f6bff',n:'Mon équipe'};labDefault();drawLab();return}
+  const [id,k]=v.split('|'); const m=MATCHES.find(x=>x.id===id); if(!m||!m.lu) return;
+  labHist.push(labPos.map(p=>[...p]));
+  labF=m.lu[k].f; labNames=m.lu[k].p; labTeam=m[k]; if(FORMS.indexOf(labF)<0) FORMS.push(labF);
+  labDefault(); renderLabControls(); $('#labLoad').value=v; drawLab();
+}
+(function labDrag(){
+  const svg=$('#labPitch'); let drag=null;
+  const toSvg=e=>{const r=svg.getBoundingClientRect();return [(e.clientX-r.left)/r.width*680,(e.clientY-r.top)/r.height*1000]};
+  svg.addEventListener('pointerdown',e=>{const g=e.target.closest('.pl');if(!g)return;animId++;drag=+g.dataset.i;labHist.push(labPos.map(p=>[...p]));svg.setPointerCapture(e.pointerId)});
+  svg.addEventListener('pointermove',e=>{if(drag==null)return;const [x,y]=toSvg(e);labPos[drag]=[Math.min(650,Math.max(30,x)),Math.min(970,Math.max(30,y))];drawLab()});
+  const end=()=>{drag=null};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+  svg.addEventListener('keydown',e=>{const g=e.target.closest('.pl');if(!g)return;const i=+g.dataset.i,d={ArrowUp:[0,-20],ArrowDown:[0,20],ArrowLeft:[-20,0],ArrowRight:[20,0]}[e.key];if(!d)return;e.preventDefault();labHist.push(labPos.map(p=>[...p]));labPos[i]=[labPos[i][0]+d[0],labPos[i][1]+d[1]];drawLab();svg.querySelector(`.pl[data-i="${i}"]`)?.focus()});
+})();
+
+/* ================= SUIVI DU MODÈLE ================= */
+let history = [], db=null, uid=null;
+function seedHistory(){
+  for(const m of MATCHES){ const key=dataDate+'|'+m.id; if(!history.find(h=>h.key===key)) history.push({key,date:dataDate,id:m.id,h:m.h.n,a:m.a.n,p:[m.p.h,m.p.d,m.p.a],res:null}); }
+}
+async function saveHist(h){
+  store.set('hist',history);
+  if(db&&uid){ try{ await db.doc(`data/users/${uid}/hist/${h.key.replace(/[^a-z0-9-]/gi,'_')}`).set(h); }catch(e){} }
+}
+function brier(h){ if(!h.res) return null; const [g1,g2]=h.res; const o=g1>g2?0:g1===g2?1:2; return h.p.reduce((s,p,i)=>s+((p/100)-(i===o?1:0))**2,0); }
+function renderModel(){
+  const done=history.filter(h=>h.res), hits=done.filter(h=>{const [g1,g2]=h.res;const o=g1>g2?0:g1===g2?1:2;return h.p.indexOf(Math.max(...h.p))===o}).length;
+  const bs=done.length?done.reduce((s,h)=>s+brier(h),0)/done.length:null;
+  $('#modelKpis').innerHTML=[[history.length,'estimations enregistrées','var(--cyan)'],[done.length?Math.round(hits/done.length*100)+' %':'—','issues les plus probables justes','var(--green)'],[bs!=null?bs.toFixed(3):'—','score de Brier moyen (hasard ≈ 0,667)','var(--orange)']].map(([v,l,c])=>`<div class="card"><div class="big" style="color:${c}">${esc(v)}</div><p class="mute small" style="margin-top:6px">${l}</p></div>`).join('');
+  const bins=[[0,40],[40,60],[60,80],[80,101]].map(([lo,hi])=>{let n=0,ok=0;for(const h of done){const[g1,g2]=h.res;const o=g1>g2?0:g1===g2?1:2;h.p.forEach((p,i)=>{if(p>=lo&&p<hi){n++;if(i===o)ok++}})}return {lo,hi,n,r:n?ok/n:null}});
+  $('#calib').innerHTML=bins.map(b=>`<div class="scen"><div class="s"><span class="small">Annoncé ${b.lo}–${Math.min(100,b.hi)} %</span><div class="track"><i style="width:${b.r==null?0:b.r*100}%;background:var(--violet)"></i><u style="left:${b.lo}%;width:${Math.min(100,b.hi)-b.lo}%;background:rgba(34,211,238,.15)"></u></div><b class="small">${b.r==null?'—':Math.round(b.r*100)+' %'}</b></div></div>`).join('')+`<p class="small mute">Barre violette : fréquence réelle observée. Zone bleue : ce qu'annonçait le modèle. ${done.length} match(s) terminé(s) pris en compte.</p>`;
+  $('#histTable tbody').innerHTML=history.slice().reverse().map(h=>{const b=brier(h);const ok=h.res?(()=>{const[g1,g2]=h.res;const o=g1>g2?0:g1===g2?1:2;return h.p.indexOf(Math.max(...h.p))===o})():null;return `<tr><td><b>${esc(h.h)} – ${esc(h.a)}</b></td><td>${esc(h.date)}</td><td>${h.p.map(esc).join(' / ')} %</td><td>${h.res?`${h.res[0]}-${h.res[1]}`:`<span class="row" style="gap:6px;flex-wrap:nowrap"><input aria-label="Buts ${esc(h.h)}" inputmode="numeric" style="width:54px" id="r1-${esc(h.key)}"><input aria-label="Buts ${esc(h.a)}" inputmode="numeric" style="width:54px" id="r2-${esc(h.key)}"><button class="btn" data-res="${esc(h.key)}" style="min-height:44px;padding:6px 12px">OK</button></span>`}</td><td>${ok==null?'<span class="tag">En attente</span>':ok?`<span class="tag fact">Juste · Brier ${b.toFixed(2)}</span>`:`<span class="tag bad">Manqué · Brier ${b.toFixed(2)}</span>`}</td></tr>`}).join('');
+  $('#histNote').textContent = db ? 'Historique enregistré dans votre espace privé de cet artefact.' : 'Historique enregistré dans ce navigateur uniquement.';
+}
+
+/* ================= IA : actualisation et assistant ================= */
+let sample=null;
+const SYS=`Tu es l'analyste de Gunball Prono AI, une application d'analyse et de pronostics football. Tu réponds en français, clairement et concrètement, en texte simple sans Markdown.
+Tu peux analyser N'IMPORTE QUEL match, pas seulement ceux de l'application : les matchs que l'utilisateur écrit, ceux visibles sur ses captures d'écran (programme, ticket, classement, compositions) et ceux que tu trouves en cherchant sur le web.
+Quand on te demande un pronostic, donne-le directement : issue la plus probable avec un pourcentage, score probable, nombre de buts (plus ou moins de 1,5 / 2,5 / 3,5), les deux équipes marquent ou non, selon ce qui est demandé. Quand on te demande un pronostic sans préciser, propose une liste de pronostics CLASSÉS DU PLUS FIABLE AU MOINS FIABLE, numérotés, chacun avec sa probabilité estimée en %, parmi : double chance ou issue du match, total de buts (plus/moins de 1,5, 2,5, 3,5), les deux équipes marquent, total de buts d'une équipe, total de fautes, de cartons et de corners (avec la moyenne habituelle des équipes et de l'arbitre si tu la trouves), buteurs probables (titulaires probables en forme, tireurs de penalty), et enfin 2 ou 3 scores exacts (toujours en dernier, car les moins fiables). Si on te demande d'autres pronostics, propose d'autres options avec leur niveau de risque. Pour les fautes, cartons et corners, cherche les statistiques récentes sur le web et dis clairement si tu n'en as pas trouvé.
+Pour chaque pronostic : un niveau de confiance (faible, moyen, élevé), les 2 ou 3 raisons principales, ce qui pourrait le faire échouer, et la date de validité. Sépare les faits vérifiés de tes estimations. Vérifie la date du jour, les blessés, les suspensions et que le match n'est pas déjà joué ou reporté.
+Si une capture montre un ticket, analyse chaque sélection une par une, dis laquelle est la plus risquée et donne ton avis global. Ne présente jamais un pronostic comme certain et rappelle en une courte phrase de ne miser que ce qu'on peut se permettre de perdre quand il est question de paris.`;
+async function refreshAI(){
+  if(!sample){ $('#aiLoad').classList.add('on'); $('#aiStep').textContent='L\'IA n\'est pas disponible dans cet affichage.'; $('#aiSub').textContent='Ouvrez l\'application sur claude.ai pour lancer une actualisation.'; return; }
+  const today=localDay(), tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  document.querySelectorAll('[data-refresh]').forEach(b=>b.disabled=true);
+  $('#aiLoad').classList.add('on'); const steps=['L\'IA cherche les matchs du jour…','Vérification des horaires et des reports…','Lecture des blessures et suspensions…','Calcul des scénarios et des incertitudes…'];let si=0;$('#aiStep').textContent=steps[0];$('#aiSub').textContent='Recherche web en cours, cela peut prendre une minute.';
+  const tick=setInterval(()=>{si=Math.min(steps.length-1,si+1);$('#aiStep').textContent=steps[si]},9000);
+  try{
+    const prompt=`${SYS}
+Date du jour sur l'appareil : ${today} (fuseau ${tz}). Ne suppose jamais une autre date.
+Cherche sur le web les 5 rencontres de football les plus intéressantes programmées ce jour-là et pas encore terminées ni reportées. Si moins de 5 ont des données fiables, n'en donne que ce nombre. Pour chacune, actualise blessures, suspensions, compositions probables et contexte.
+Réponds uniquement avec un objet JSON de cette forme :
+{"date":"${today}","matches":[{"id":"court-sans-espace","comp":{"name":"nom de la compétition en français","short":"nom court","flag":"eng|esp|ita|fra|ger|ksa|autre"},"stage":"tour ou journée","ko":"date et heure ISO 8601 en UTC","venue":"stade, ville","home":{"name":"","color":"#hex","color2":"#hex"},"away":{"name":"","color":"#hex","color2":"#hex"},"prob":{"home":0,"draw":0,"away":0,"spread":8},"xg":[0,0],"confidence":1,"idx":{"home":[6 entiers 0-100: attaque,défense,forme,profondeur,absences,motivation],"away":[6 entiers]},"form":{"home":["V","N","D"] ou null,"away":null},"facts":[["fait vérifié","source"]],"absences":{"home":["nom (raison)"],"away":[]},"lineups":null ou {"home":{"formation":"4-3-3","players":[11 noms, gardien d'abord, défense à attaque, "?" si inconnu]},"away":{...}},"factors":[""],"missing":[""],"contra":[""],"sources":[["nom","https://..."]]}]}
+prob en pourcentages entiers dont la somme fait 100, sur 90 minutes. confidence vaut 1, 2 ou 3. Ne mets dans facts que des informations trouvées dans les sources.`;
+    const r=await sample.json(prompt,{webSearch:true,modelTier:'complex',cache:false});
+    const list=(r&&Array.isArray(r.matches)?r.matches:[]).slice(0,5).map(normalize).filter(Boolean);
+    if(!list.length) throw {message:'Aucune rencontre fiable trouvée pour aujourd\'hui.'};
+    MATCHES=list; dataDate=String(r.date||today).slice(0,10); dataTime=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}); aiSourced=true;
+    store.set('snap',{MATCHES,dataDate,dataTime});
+    seedHistory(); history.forEach(h=>h.date===dataDate&&saveHist(h));
+    $('#aiStep').textContent=`${list.length} rencontre(s) actualisée(s).`; $('#aiSub').textContent=`Analyse valable le ${frDate(dataDate)}.`;
+    route();
+  }catch(e){
+    $('#aiStep').textContent= e&&e.code==='rate_limited' ? 'Trop de demandes pour le moment.' : 'L\'actualisation a échoué.';
+    $('#aiSub').textContent= (e&&e.code==='rate_limited') ? 'Réessayez dans quelques minutes.' : String(e&&e.message||'Réessayez plus tard.');
+  }finally{ clearInterval(tick); document.querySelectorAll('[data-refresh]').forEach(b=>b.disabled=false); }
+}
+function normalize(x){
+  try{
+    const num=(v,d=0)=>Number.isFinite(+v)?+v:d, str=(v,d='')=>typeof v==='string'?v.slice(0,200):d, arr=v=>Array.isArray(v)?v:[];
+    const col=v=>/^#[0-9a-f]{3,8}$/i.test(v||'')?v:'#2f6bff';
+    const ph=num(x.prob?.home,40),pd=num(x.prob?.draw,30),pa=num(x.prob?.away,30),t=ph+pd+pa||100;
+    const six=v=>{const a=arr(v).slice(0,6).map(n=>Math.max(0,Math.min(100,num(n,50))));while(a.length<6)a.push(50);return a};
+    const cid=str(x.comp?.short,'Comp').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,20)||'comp';
+    COMPS[cid]={n:str(x.comp?.name,'Compétition'),s:str(x.comp?.short,'Compétition'),f:str(x.comp?.flag,'')};
+    const lu=x.lineups&&x.lineups.home&&x.lineups.away&&/^\d(-\d){2,4}$/.test(x.lineups.home.formation||'')&&/^\d(-\d){2,4}$/.test(x.lineups.away.formation||'')?{h:{f:x.lineups.home.formation,p:arr(x.lineups.home.players).map(n=>str(n,'?'))},a:{f:x.lineups.away.formation,p:arr(x.lineups.away.players).map(n=>str(n,'?'))}}:null;
+    const strs=v=>arr(v).map(s=>str(s)).filter(Boolean).slice(0,8);
+    return {id:str(x.id,'m'+Math.random().toString(36).slice(2,7)).replace(/[^a-z0-9-]/gi,'-'),comp:cid,stage:str(x.stage),ko:str(x.ko),venue:str(x.venue,'Stade à confirmer'),
+      h:{n:str(x.home?.name,'Domicile'),c:col(x.home?.color),c2:col(x.home?.color2)},a:{n:str(x.away?.name,'Extérieur'),c:col(x.away?.color),c2:col(x.away?.color2)},
+      p:{h:Math.round(ph/t*100),d:Math.round(pd/t*100),a:100-Math.round(ph/t*100)-Math.round(pd/t*100),spread:Math.max(3,Math.min(20,num(x.prob?.spread,8)))},
+      xg:[Math.max(.1,Math.min(5,num(arr(x.xg)[0],1.3))),Math.max(.1,Math.min(5,num(arr(x.xg)[1],1.1)))],conf:Math.max(1,Math.min(3,Math.round(num(x.confidence,2)))),
+      idx:{h:six(x.idx?.home),a:six(x.idx?.away)},form:{h:Array.isArray(x.form?.home)?x.form.home.map(r=>['V','N','D'].includes(r)?r:'N').slice(0,5):null,a:Array.isArray(x.form?.away)?x.form.away.map(r=>['V','N','D'].includes(r)?r:'N').slice(0,5):null},
+      facts:(fs=>fs.length?fs:[['Aucun fait vérifié fourni.','—']])(arr(x.facts).map(f=>[str(arr(f)[0]),str(arr(f)[1],'source non précisée')]).filter(f=>f[0]).slice(0,6)),
+      abs:{h:strs(x.absences?.home),a:strs(x.absences?.away)},lu,factors:strs(x.factors),missing:strs(x.missing),contra:strs(x.contra),
+      src:arr(x.sources).map(s=>[str(arr(s)[0],'Source'),str(arr(s)[1])]).slice(0,6)};
+  }catch(e){return null}
+}
+let chatLog=[];
+let tts=null, lastSpeak='';
+async function speak(text){ if(!tts||!text) return; try{ await tts.speak(text.slice(0,2000),{language:'fr'}); }catch(e){} }
+function addMsg(role,text,sources){
+  const d=document.createElement('div'); d.className='msg '+(role==='user'?'u':'a'); d.textContent=text; d.dataset.txt=text;
+  if(sources&&sources.length){const s=document.createElement('span');s.className='src mute';s.textContent='Sources : ';sources.slice(0,4).forEach((x,i)=>{const u=safeUrl(x.url);if(!u)return;const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.textContent=x.title||u;s.append(a);if(i<3)s.append(' · ')});d.append(s)}
+  $('#chat').append(d); $('#chat').scrollTop=$('#chat').scrollHeight; return d;
+}
+let pending=[], canImg=false;
+let MIN_ODD=+store.get('minOdd',1.10)||1.10;
+const fmtOdd=v=>v.toFixed(2).replace('.',',');
+const oddRule=()=>`RÈGLE DES COTES : cherche sur le web les cotes actuelles des bookmakers (Betclic, 1xBet, Premier Bet, Bet365, Winamax, Unibet… selon ce que tu trouves) pour chaque pronostic. Ne propose QUE des pronostics dont la cote est supérieure ou égale à ${fmtOdd(MIN_ODD)}. Ne reste jamais bloqué sur un seul type de pari : si un marché ne donne rien de fiable (pas assez d'infos, cote sous ${fmtOdd(MIN_ODD)}, match trop incertain), passe au suivant sur le même match, dans cet ordre : vainqueur, double chance, nombre de buts (plus/moins de 1,5, 2,5, 3,5), les deux équipes marquent, buts d'une équipe, résultat à la mi-temps, corners, cartons et fautes, buteur, score exact. Donne toujours au moins un pronostic exploitable par match, sauf si aucun marché n'atteint la cote minimum : dis-le alors clairement. Pour chaque pronostic, indique la cote trouvée, le bookmaker et l'heure ou la date de la source. Si tu ne trouves pas la cote, écris « cote non trouvée » et donne la cote juste estimée (1 divisé par la probabilité), en précisant que c'est une estimation. Rappelle que les cotes changent tout le temps et qu'il faut vérifier la cote exacte chez le bookmaker avant de miser.`;
+const DEEP=`MODE ANALYSE APPROFONDIE (grande compétition : Ligue des champions, Coupe du monde, Coupe d'Afrique des nations, Euro, Copa América, Ligue Europa, etc.). Cherche sur le web et couvre, en restant clair :
+1. Contexte de la compétition : phase (groupes, élimination directe, match aller ou retour), classement du groupe ou score de l'aller, scénarios de qualification, ce dont chaque équipe a besoin (un nul suffit-il ?), règles (prolongation, tirs au but).
+2. Forme et niveau : 5 derniers matchs, buts marqués et encaissés, xG si disponibles, forme à domicile et à l'extérieur, résultats dans cette compétition.
+3. Effectifs : blessés, suspendus, joueurs sous la menace d'une suspension, retours, fatigue (calendrier, voyages), compositions probables et système de jeu.
+4. Tactique : styles des deux entraîneurs, duels clés sur le terrain, points forts et faiblesses.
+5. Historique des confrontations, surtout en compétition.
+6. Facteurs extérieurs : stade, public, climat et chaleur, altitude, terrain, arbitre (moyenne de cartons et penalties) — pour la CAN, tiens compte aussi de la chaleur, des pelouses et des déplacements.
+7. Statistiques utiles : moyennes de buts, corners, fautes et cartons des deux équipes.
+Puis donne les pronostics CLASSÉS DU PLUS FIABLE AU MOINS FIABLE avec une probabilité pour chacun : qualification ou issue, double chance, totaux de buts, les deux équipes marquent, corners, cartons et fautes, buteurs probables, et 2 ou 3 scores exacts en dernier. Termine par les éléments qui pourraient tout changer et la date de validité.`;
+function renderThumbs(){
+  const t=$('#thumbs'); t.innerHTML='';
+  pending.forEach((b,i)=>{const w=document.createElement('span');w.className='tag';w.style.padding='4px';const im=document.createElement('img');im.src=URL.createObjectURL(b);im.alt='Capture '+(i+1);im.style.cssText='width:54px;height:54px;object-fit:cover;border-radius:6px';const x=document.createElement('button');x.type='button';x.className='btn';x.style.cssText='min-height:36px;padding:4px 10px';x.textContent='Retirer';x.addEventListener('click',()=>{pending.splice(i,1);renderThumbs()});w.append(im,x);t.append(w)});
+}
+async function shrink(file){
+  try{ const bmp=await createImageBitmap(file); const k=Math.min(1,1600/Math.max(bmp.width,bmp.height)); const c=document.createElement('canvas'); c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k); c.getContext('2d').drawImage(bmp,0,0,c.width,c.height); return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',.85)); }catch(e){ return file; }
+}
+async function ask(q){
+  q=q.trim(); const imgs=pending.slice(); if(!q&&!imgs.length) return;
+  if(!q) q='Analyse cette capture et donne-moi ton pronostic.';
+  const um=addMsg('user',q+(imgs.length?`\n(${imgs.length} capture${imgs.length>1?'s':''} jointe${imgs.length>1?'s':''})`:'')); $('#askIn').value=''; pending=[]; renderThumbs();
+  if(!sample){ addMsg('assistant','L\'assistant a besoin de Claude : ouvrez l\'application sur claude.ai pour l\'utiliser.'); return; }
+  const out=addMsg('assistant',imgs.length?'Je regarde la capture…':'Je cherche les infos…'); $('#askBtn').disabled=true;
+  const ctx=MATCHES.map(m=>({match:`${m.h.n} - ${m.a.n}`,competition:(COMPS[m.comp]||{}).n,coup_envoi_utc:m.ko,estimation:{dom:m.p.h,nul:m.p.d,ext:m.p.a,confiance:m.conf},buts_attendus:m.xg,faits:m.facts.map(f=>f[0]),absents:m.abs,facteurs:m.factors}));
+  chatLog.push({role:'user',content:q+(imgs.length?' [capture(s) jointe(s) à ce message]':'')});
+  const msgs=[{role:'user',content:`${SYS}\nAujourd'hui sur l'appareil : ${localDay()}, ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} (fuseau ${Intl.DateTimeFormat().resolvedOptions().timeZone}).\nPour information, voici les analyses déjà dans l'application (valables le ${dataDate}), à utiliser seulement si la question les concerne :\n${JSON.stringify(ctx)}`},{role:'assistant',content:'Compris.'},...chatLog.slice(-8)];
+  const web=$('#askWeb').checked&&!$('#webWrap').hidden, deep=$('#askDeep').checked||/ligue des champions|champions league|coupe du monde|world cup|coupe d'afrique|\bcan\b|afcon|euro 20|copa am/i.test(q);
+  msgs[0].content+='\n'+oddRule();
+  if(deep) msgs[0].content+='\n'+DEEP;
+  const opts=o=>Object.assign({cache:false,modelTier:deep?'complex':undefined,onText:({text})=>{out.textContent=text}},o);
+  if(deep) out.textContent='Analyse approfondie en cours (contexte, effectifs, tactique, statistiques)…';
+  try{
+    let r;
+    try{ r=await sample(msgs,opts({webSearch:web||undefined,images:imgs.length&&canImg?imgs:undefined})); }
+    catch(e){ if(e&&(e.code==='rate_limited'||e.code==='not_granted')) throw e; if(!(imgs.length&&web)) throw e; r=await sample(msgs,opts({images:canImg?imgs:undefined})); }
+    out.textContent=r.text; let fin=out; if(r.sources&&r.sources.length){out.remove();fin=addMsg('assistant',r.text,r.sources)} fin.dataset.txt=r.text; if(tts){ const b=document.createElement('button'); b.className='btn'; b.dataset.speak=''; b.style.cssText='min-height:36px;padding:4px 12px;margin-top:8px;display:flex'; b.textContent='Écouter'; fin.append(b); }
+    chatLog.push({role:'assistant',content:r.text});
+    if(voiceMode()) speak(r.text);
+  }catch(e){ out.textContent = e&&e.code==='not_granted' ? 'L\'accès à Claude n\'a pas été autorisé.' : e&&e.code==='rate_limited' ? 'Trop de demandes, réessayez dans un moment.' : 'Je n\'ai pas pu répondre. Réessayez.'; chatLog.pop(); }
+  finally{ $('#askBtn').disabled=false; }
+}
+const BIG=[['Ligue des champions','Analyse approfondie des prochains matchs de Ligue des champions, avec pronostics classés du plus fiable au moins fiable.'],['Coupe du monde','Analyse approfondie des prochains matchs de Coupe du monde (ou de ses qualifications), avec pronostics classés du plus fiable au moins fiable.'],["Coupe d'Afrique","Analyse approfondie des prochains matchs de la Coupe d'Afrique des nations (ou de ses qualifications), avec pronostics classés du plus fiable au moins fiable."],['Ligue Europa','Analyse approfondie des prochains matchs de Ligue Europa, avec pronostics classés du plus fiable au moins fiable.']];
+const voiceMode=()=>$('#askVoice').checked&&!$('#voiceWrap').hidden;
+let dict=null, micOn=false, micText='';
+function setMic(on){ micOn=on; const b=$('#micBtn'); b.classList.toggle('mic-on',on); b.setAttribute('aria-pressed',on); $('#micState').hidden=!on; $('#micState').textContent='Je vous écoute… touchez à nouveau le micro pour terminer.'; }
+function micClick(){
+  if(!dict) return;
+  if(micOn){ dict.stop().catch(()=>{}); return; }
+  micText=$('#askIn').value.trim();
+  dict.start().then(()=>{}).catch(e=>{ setMic(false); if(e&&e.code==='not_granted'){ $('#micBtn').hidden=true; } });
+  setMic(true);
+}
+function renderSugg(){
+  $('#bigComp').innerHTML=BIG.map(([n,q])=>`<button data-q="${esc(q)}" data-deep="1" aria-pressed="false">${esc(n)}</button>`).join('');
+  const m=MATCHES[0]; const qs=m?[`Donne-moi d'autres pronostics pour ${m.h.n} – ${m.a.n}`,'Quels sont les matchs les plus sûrs ce soir ?',`Combien de buts dans ${MATCHES[MATCHES.length-1].h.n} – ${MATCHES[MATCHES.length-1].a.n} ?`,'Analyse un match que je vais t\'écrire']:[];
+  $('#sugg').innerHTML=qs.map(q=>`<button data-q="${esc(q)}" aria-pressed="false">${esc(q)}</button>`).join('');
+}
+
+
+/* ================= BILAN PUBLIC, CARTE, DÉFIS ================= */
+let userNs=null, isOwner=false, dls=null, pubPicks=[], results={}, contest=[], dScope='week';
+const weekKey=iso=>{ const d=new Date(iso); const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); const day=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-day); const y=new Date(Date.UTC(t.getUTCFullYear(),0,1)); return t.getUTCFullYear()+'-S'+Math.ceil(((t-y)/864e5+1)/7); };
+const keyOf=m=>`${dataDate}_${m.id}`.replace(/[^a-z0-9_-]/gi,'_');
+function renderPublic(){
+  const box=$('#pubList'); if(!box) return;
+  if(!db){ $('#pubKpis').innerHTML=''; box.innerHTML='<p class="mute">Le bilan public s\'affiche quand l\'appli est ouverte sur claude.ai.</p>'; return; }
+  const done=pubPicks.filter(p=>p.res==='win'||p.res==='loss'), w=done.filter(p=>p.res==='win').length;
+  $('#pubKpis').innerHTML=[[pubPicks.length,'pronostics publiés','var(--cyan)'],[w+' / '+(done.length-w),'gagnés / perdus','var(--green)'],[done.length?Math.round(w/done.length*100)+' %':'—','taux de réussite réel','var(--hot)']].map(([v,l,c])=>`<div class="card"><div class="big" style="color:${c}">${esc(v)}</div><p class="mute small" style="margin-top:6px">${l}</p></div>`).join('');
+  const list=pubPicks.slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  box.innerHTML = list.length ? list.map((p,i)=>`<div class="leg" style="animation-delay:${Math.min(i,10)*30}ms"><div><b>${esc(p.sel)}</b><div class="small mute">${esc(p.match)} · publié le ${esc(new Date(p.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${p.p?` · chance ${Math.round(p.p*100)} %`:''}${p.odd>1?` · cote ${fmtOdd(p.odd)}`:''}</div></div><div>${p.res==='win'?'<span class="tag fact">Gagné</span>':p.res==='loss'?'<span class="tag bad">Perdu</span>':p.res==='void'?'<span class="tag">Annulé</span>':isOwner?`<div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn" data-pres="${esc(p.id)}|win" style="min-height:40px;padding:6px 10px">Gagné</button><button class="btn" data-pres="${esc(p.id)}|loss" style="min-height:40px;padding:6px 10px">Perdu</button></div>`:'<span class="tag">En attente</span>'}</div></div>`).join('') : '<p class="mute">Aucun pronostic publié pour l\'instant. L\'organisateur publie depuis l\'onglet Ticket.</p>';
+}
+async function loadShared(){
+  if(!db) return;
+  const to=setTimeout(()=>{},10000);
+  try{
+    const [a,b,c]=await Promise.all([db.collection('public').get(),db.collection('results').get(),db.collection('contest').get()]);
+    pubPicks=(a.docs||[]).map(d=>d.data()).filter(x=>x&&x.id); results={}; (b.docs||[]).forEach(d=>{const x=d.data(); if(x&&x.id) results[x.id]=x;}); contest=(c.docs||[]).map(d=>d.data()).filter(x=>x&&x.uid);
+  }catch(e){} finally{ clearTimeout(to); }
+  if(curView==='modele') renderPublic(); if(curView==='defis') renderDefis();
+}
+async function publishTicket(){
+  if(!db||!isOwner||!ticket.length) return;
+  const now=new Date(), msg=$('#tPubMsg'); let n=0, late=0;
+  for(const l of ticket){ if(l.ko&&new Date(l.ko)<=now){ late++; continue; }
+    const id=(Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+    const doc={id,match:l.match,sel:l.sel,p:l.p||0,odd:l.odd||0,ko:l.ko||'',at:now.toISOString(),res:null};
+    try{ await db.doc('public/'+id).set(doc); pubPicks.push(doc); n++; }catch(e){} }
+  msg.hidden=false; msg.textContent=`${n} pronostic(s) publié(s) dans le bilan public.${late?` ${late} ignoré(s) : le match a déjà commencé.`:''}`;
+}
+async function setPubRes(id,res){
+  const p=pubPicks.find(x=>x.id===id); if(!p||p.res||!isOwner) return;
+  const nx={...p,res}; try{ await db.doc('public/'+id).set(nx); Object.assign(p,nx); renderPublic(); }catch(e){}
+}
+/* carte image */
+function wrapText(ctx,t,maxW){ const words=String(t).split(' '),lines=[];let cur=''; for(const w of words){const tt=(cur+' '+w).trim(); if(ctx.measureText(tt).width>maxW&&cur){lines.push(cur);cur=w}else cur=tt} lines.push(cur); return lines; }
+async function makeCard(kind){
+  await (document.fonts?document.fonts.ready:Promise.resolve());
+  const W=1080,H=1920,c=document.createElement('canvas'); c.width=W;c.height=H; const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,'#0a1020'); g.addColorStop(1,'#14275e'); x.fillStyle=g; x.fillRect(0,0,W,H);
+  x.fillStyle='#15794a'; x.fillRect(0,0,W,520); x.fillStyle='#11693f'; for(let i=0;i<11;i+=2) x.fillRect(i*100,0,100,520);
+  x.strokeStyle='rgba(255,255,255,.55)'; x.lineWidth=5; x.strokeRect(40,40,W-80,440); x.beginPath(); x.arc(W/2,520,110,Math.PI,0); x.stroke(); x.beginPath(); x.moveTo(40,520);x.lineTo(W-40,520); x.stroke();
+  const sh=x.createLinearGradient(0,300,0,560); sh.addColorStop(0,'rgba(10,16,32,0)'); sh.addColorStop(1,'#0a1020'); x.fillStyle=sh; x.fillRect(0,300,W,260);
+  x.fillStyle='#fff'; x.beginPath(); x.arc(W/2,250,70,0,7); x.fill(); x.fillStyle='#0a1020'; x.beginPath(); [[0,-30],[29,-9],[18,25],[-18,25],[-29,-9]].forEach(([a,b],i)=>i?x.lineTo(W/2+a,250+b):x.moveTo(W/2+a,250+b)); x.fill();
+  const BF='"Barlow Condensed", Impact, sans-serif', IF='Inter, Arial, sans-serif';
+  x.textAlign='center'; x.fillStyle='#fff'; x.font=`italic 800 92px ${BF}`; x.fillText(kind==='bilan'?'BILAN PUBLIC':'TICKET DU JOUR',W/2,640);
+  x.fillStyle='#ff7a6b'; x.font=`800 44px ${BF}`; x.fillText(new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}).toUpperCase(),W/2,704);
+  x.textAlign='left'; let y=790;
+  const rows = kind==='bilan' ? pubPicks.filter(p=>p.res).slice(-8).reverse().map(p=>({a:p.sel,b:p.match,r:p.res==='win'?'GAGNÉ':p.res==='loss'?'PERDU':'ANNULÉ',col:p.res==='win'?'#21c46b':p.res==='loss'?'#ff3b4e':'#9aa8cc'})) : ticket.slice(0,7).map(l=>({a:l.sel,b:l.match,r:l.p?Math.round(l.p*100)+' %':(l.odd>1?fmtOdd(l.odd):''),col:'#1fc8e3'}));
+  for(const r of rows){ x.fillStyle='#141e3a'; x.beginPath(); x.roundRect?x.roundRect(60,y,W-120,128,24):x.rect(60,y,W-120,128); x.fill();
+    x.fillStyle='#fff'; x.font=`700 40px ${IF}`; x.fillText(wrapText(x,r.a,W-420)[0],96,y+56); x.fillStyle='#9aa8cc'; x.font=`500 30px ${IF}`; x.fillText(wrapText(x,r.b,W-420)[0],96,y+100);
+    x.textAlign='right'; x.fillStyle=r.col; x.font=`800 54px ${BF}`; x.fillText(r.r,W-96,y+82); x.textAlign='left'; y+=146; }
+  if(!rows.length){ x.fillStyle='#9aa8cc'; x.font=`600 40px ${IF}`; x.textAlign='center'; x.fillText('Aucune sélection',W/2,y+60); x.textAlign='left'; }
+  x.textAlign='center';
+  if(kind==='bilan'){ const done=pubPicks.filter(p=>p.res==='win'||p.res==='loss'), w=done.filter(p=>p.res==='win').length; x.fillStyle='#fff'; x.font=`800 120px ${BF}`; x.fillText(done.length?Math.round(w/done.length*100)+' %':'—',W/2,H-330); x.fillStyle='#9aa8cc'; x.font=`600 38px ${IF}`; x.fillText(`${w} gagnés · ${done.length-w} perdus · rien n'est caché`,W/2,H-270); }
+  else { const known=ticket.filter(l=>l.p>0), P=known.length?known.reduce((a,l)=>a*l.p,1)*100:null; x.fillStyle='#fff'; x.font=`800 120px ${BF}`; x.fillText(P==null?'—':Math.round(P)+' %',W/2,H-330); x.fillStyle='#9aa8cc'; x.font=`600 38px ${IF}`; x.fillText('chance estimée que le ticket passe',W/2,H-270); }
+  const gb=x.createLinearGradient(0,0,W,0); gb.addColorStop(0,'#ff6a00'); gb.addColorStop(1,'#ff7a6b'); x.fillStyle=gb; x.fillRect(0,H-200,W,200); x.fillStyle='#fff'; x.font=`italic 800 64px ${BF}`; x.fillText('GUNBALL PRONO AI',W/2,H-112); x.font=`600 28px ${IF}`; x.fillText('18+ · Estimation, pas une certitude · Pariez de façon responsable',W/2,H-60);
+  return await new Promise(r=>c.toBlob(r,'image/png'));
+}
+let cardBlob=null;
+async function showCard(kind){
+  cardBlob=await makeCard(kind); if(!cardBlob) return;
+  const box=$('#cardBox'); if(kind==='bilan'){ location.hash='ticket'; }
+  setTimeout(()=>{ $('#cardImg').src=URL.createObjectURL(cardBlob); $('#cardBox').hidden=false; $('#cardDl').hidden=!dls; $('#cardBox').scrollIntoView({behavior:RM?'auto':'smooth',block:'start'}); },kind==='bilan'?500:0);
+}
+/* défis */
+function myContest(){ return contest.find(c=>c.uid===uid)||{uid,picks:{}}; }
+function outcome(r){ const [a,b]=r.score; return a>b?'1':a===b?'N':'2'; }
+function points(c,scope){ let pts=0,n=0; const wk=weekKey(new Date()); for(const [k,v] of Object.entries(c.picks||{})){ const r=results[k]; if(!r||!r.score) continue; if(scope==='week'&&weekKey(r.ko||r.at||new Date())!==wk) continue; n++; if(outcome(r)===v.c) pts+=3; } return {pts,n}; }
+async function renderDefis(){
+  const note=$('#dNote');
+  if(!db){ note.hidden=false; note.textContent='Les défis fonctionnent quand l\'appli est ouverte sur claude.ai.'; $('#dPicks').innerHTML=''; $('#dBoard').innerHTML=''; return; }
+  note.hidden=true; const me=myContest(), now=Date.now();
+  $('#dPicks').innerHTML=MATCHES.map((m,i)=>{const k=keyOf(m), v=(me.picks||{})[k]?.c, closed=new Date(m.ko).getTime()<=now, r=results[k];return `<div class="leg" style="animation-delay:${i*40}ms;grid-template-columns:minmax(0,1fr)"><div class="row" style="justify-content:space-between"><b>${esc(m.h.n)} – ${esc(m.a.n)}</b><span class="status ${closed?'done':'soon'}">${closed?(r?`Score ${r.score[0]}-${r.score[1]}`:'Fermé'):esc(hhmm(m.ko))}</span></div><div class="pick3">${[['1',m.h.n],['N','Nul'],['2',m.a.n]].map(([c,l])=>`<button data-dpick="${esc(k)}|${c}" aria-pressed="${v===c}" ${closed?'disabled':''} title="${esc(l)}">${c}<span class="small" style="display:block;font-weight:600;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l)}</span></button>`).join('')}</div>${r&&v?`<div class="small ${outcome(r)===v?'win':'loss'}" style="margin-top:6px;font-weight:700">${outcome(r)===v?'+3 points':'Raté'}</div>`:''}</div>`}).join('');
+  const rows=contest.map(c=>({c,...points(c,dScope)})).filter(r=>Object.keys(r.c.picks||{}).length).sort((a,b)=>b.pts-a.pts||a.n-b.n);
+  let names={}; try{ if(userNs&&rows.length) names=await userNs.profiles(rows.map(r=>r.c.uid)); }catch(e){}
+  $('#dBoard').innerHTML = rows.length ? rows.map((r,i)=>`<div class="lb ${i===0&&r.pts>0?'top':''}" style="animation-delay:${i*50}ms"><span class="rk">${i+1}</span><span><b>${esc((names[r.c.uid]&&names[r.c.uid].name)||(r.c.uid===uid?'Moi':'Participant'))}</b>${r.c.uid===uid?' <span class="tag">vous</span>':''}<span class="small mute" style="display:block">${r.n} match(s) joué(s)</span></span><b style="font-family:'Barlow Condensed';font-size:30px">${r.pts} pts</b></div>`).join('') : '<p class="mute">Personne n\'a encore joué. Faites vos choix et invitez vos amis !</p>';
+  $('#dScope').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scope===dScope));
+  $('#dAdmin').hidden=!isOwner;
+  if(isOwner) $('#dRes').innerHTML=MATCHES.map(m=>{const k=keyOf(m), r=results[k];return `<div class="leg"><div><b>${esc(m.h.n)} – ${esc(m.a.n)}</b><div class="small mute">${esc(shortDate(dataDate))}</div></div><div class="row" style="gap:6px;flex-wrap:nowrap">${r?`<b>${r.score[0]}-${r.score[1]}</b>`:`<input inputmode="numeric" aria-label="Buts ${esc(m.h.n)}" id="ra-${esc(k)}" style="width:3.4em"><input inputmode="numeric" aria-label="Buts ${esc(m.a.n)}" id="rb-${esc(k)}" style="width:3.4em"><button class="btn" data-dres="${esc(k)}|${esc(m.id)}" style="min-height:40px;padding:6px 12px">OK</button>`}</div></div>`}).join('');
+}
+async function setDPick(k,c){
+  const m=MATCHES.find(x=>keyOf(x)===k); if(!m||new Date(m.ko).getTime()<=Date.now()||!db||!uid) return;
+  const me=JSON.parse(JSON.stringify(myContest())); me.uid=uid; me.picks=me.picks||{}; me.picks[k]={c,at:new Date().toISOString()};
+  try{ await db.doc('contest/'+uid).set(me); const i=contest.findIndex(x=>x.uid===uid); if(i<0) contest.push(me); else contest[i]=me; }catch(e){ $('#dNote').hidden=false; $('#dNote').textContent='Votre choix n\'a pas pu être enregistré : demandez à l\'organisateur le droit de participer.'; }
+  renderDefis();
+}
+async function setDRes(k,id){
+  const a=parseInt(document.getElementById('ra-'+k).value,10), b=parseInt(document.getElementById('rb-'+k).value,10); if(!(a>=0&&b>=0&&a<30&&b<30)) return;
+  const m=MATCHES.find(x=>x.id===id); const doc={id:k,match:m?m.h.n+' – '+m.a.n:k,ko:m?m.ko:'',at:new Date().toISOString(),score:[a,b]};
+  try{ await db.doc('results/'+k).set(doc); results[k]=doc; }catch(e){}
+  const h=history.find(x=>x.id===id&&x.date===dataDate); if(h&&!h.res){ h.res=[a,b]; saveHist(h); }
+  renderDefis();
+}
+
+/* ================= ROUTAGE ET TRANSITIONS ================= */
+const ORDER=['accueil','analyse','ticket','defis','labo','modele','assistant'];
+let curView=null;
+function viewOf(h){ let v=h.startsWith('match-')?'analyse':h; return ORDER.includes(v)?v:'accueil'; }
+function applyRoute(){
+  const h=(location.hash||'#accueil').slice(1), v=viewOf(h);
+  document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  moveInd($('nav.tabs'),$(`nav.tabs a[data-v="${v}"]`));
+  renderTicker();
+  if(v==='accueil') renderHome();
+  if(v==='analyse'){ const id=h.startsWith('match-')?h.slice(6):(store.get('lastMatch',null)||MATCHES[0]?.id); if(h.startsWith('match-')) store.set('lastMatch',id); renderMatch(id); }
+  if(v==='ticket') renderTicket();
+  if(v==='labo'){ renderLabControls(); drawLab(); }
+  if(v==='modele'){ renderPublic(); renderModel(); }
+  if(v==='defis') renderDefis();
+  if(v==='assistant'){ renderSugg(); if(!$('#chat').children.length) addMsg('assistant',`Bonjour ! J'ai les analyses du ${shortDate(dataDate)} : ${MATCHES.map(m=>m.h.n+' – '+m.a.n).join(', ')}. Que voulez-vous comprendre ?`); }
+  window.scrollTo(0,0);
+  curView=v;
+}
+function route(){
+  const v=viewOf((location.hash||'#accueil').slice(1));
+  const dir = curView ? (ORDER.indexOf(v) >= ORDER.indexOf(curView) ? 1 : -1) : 1;
+  document.documentElement.style.setProperty('--dir',dir);
+  if(curView && !RM && document.startViewTransition){ try{ document.startViewTransition(applyRoute); return; }catch(e){} }
+  applyRoute();
+}
+
+/* ================= ÉVÉNEMENTS ================= */
+document.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('.btn'); if(!b||RM) return;
+  const r=b.getBoundingClientRect(), d=Math.max(r.width,r.height), s=document.createElement('span');
+  s.className='rip'; s.style.cssText=`width:${d}px;height:${d}px;left:${e.clientX-r.left-d/2}px;top:${e.clientY-r.top-d/2}px`; b.append(s); setTimeout(()=>s.remove(),650);
+});
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,a'); if(!t) return;
+  if(t.dataset.refresh!==undefined){ refreshAI(); }
+  if(t.dataset.comp!==undefined){ compFilter=t.dataset.comp||null; renderHome(); }
+  if(t.dataset.follow){ const n=t.dataset.follow; follow=follow.includes(n)?follow.filter(x=>x!==n):[...follow,n]; store.set('follow',follow); renderHome(); }
+  if(t.dataset.tab){ const a=TABS.findIndex(x=>x[0]===curTab), b=TABS.findIndex(x=>x[0]===t.dataset.tab); if(a!==b) showTab(t.dataset.tab,b<a); }
+  if(t.dataset.form){ animId++; labHist.push(labPos.map(p=>[...p])); labF=t.dataset.form; labNames=null; labDefault(); renderLabControls(); drawLab(); }
+  if(t.dataset.style){ labStyle=t.dataset.style; renderLabControls(); drawLab(); playStyle(); }
+  if(t.dataset.lab){ setTimeout(()=>{ const m=MATCHES.find(x=>x.id===t.dataset.lab); if(m&&m.lu) loadLineup(m.id+'|h'); },60); }
+  if(t.dataset.askabout){ const m=MATCHES.find(x=>x.id===t.dataset.askabout); if(m) setTimeout(()=>{ $('#askIn').value=`Explique-moi l'analyse de ${m.h.n} – ${m.a.n}`; $('#askIn').focus(); },80); }
+  if(t.dataset.askodds){ const m=MATCHES.find(x=>x.id===t.dataset.askodds); if(m) setTimeout(()=>ask(`Cherche les cotes actuelles des bookmakers pour ${m.h.n} – ${m.a.n} et donne-moi les pronostics à cote ${fmtOdd(MIN_ODD)} ou plus, classés du plus fiable au moins fiable.`),120); }
+  if(t.dataset.askpicks){ const m=MATCHES.find(x=>x.id===t.dataset.askpicks); if(m) setTimeout(()=>ask(`Pour ${m.h.n} – ${m.a.n}, donne-moi les totaux de fautes, cartons et corners, les buteurs probables et 3 scores exacts, classés du plus fiable au moins fiable.`),120); }
+  if(t.dataset.addleg){ const [id,k]=t.dataset.addleg.split('|'); const m=MATCHES.find(x=>x.id===id); if(m){ const [sel,p]=picks(m)[+k]; const mt=m.h.n+' – '+m.a.n; if(inTicket(mt,sel)){ ticket=ticket.filter(l=>!(l.match===mt&&l.sel===sel)); t.setAttribute('aria-pressed','false'); t.textContent='+'; } else { ticket.push({match:mt,sel,p,odd:0,why:'modèle Gunball',ko:m.ko}); t.setAttribute('aria-pressed','true'); t.textContent='✓'; } saveTicket(); } }
+  if(t.dataset.pres){ const [id,r]=t.dataset.pres.split('|'); setPubRes(id,r); }
+  if(t.dataset.dpick){ const [k,c]=t.dataset.dpick.split('|'); setDPick(k,c); }
+  if(t.dataset.dres){ const [k,id]=t.dataset.dres.split('|'); setDRes(k,id); }
+  if(t.dataset.scope){ dScope=t.dataset.scope; renderDefis(); }
+  if(t.dataset.rm!==undefined){ ticket.splice(+t.dataset.rm,1); renderTicket(); }
+  if(t.dataset.speak!==undefined){ speak(t.closest('.msg')?.dataset.txt||''); }
+  if(t.dataset.deep) $('#askDeep').checked=true;
+  if(t.dataset.q){ if(/vais t'écrire$/.test(t.dataset.q)){ $('#askIn').value='Analyse le match '; $('#askIn').focus(); } else ask(t.dataset.q); }
+  if(t.dataset.res){ const k=t.dataset.res, h=history.find(x=>x.key===k); const a=parseInt(document.getElementById('r1-'+k).value,10), b=parseInt(document.getElementById('r2-'+k).value,10); if(h&&a>=0&&b>=0&&a<30&&b<30){ h.res=[a,b]; saveHist(h); renderModel(); } }
+});
+$('#mTabs').addEventListener('keydown',e=>{ const i=TABS.findIndex(x=>x[0]===curTab); const n={ArrowRight:1,ArrowLeft:-1}[e.key]; if(!n) return; const j=(i+n+TABS.length)%TABS.length; showTab(TABS[j][0],n<0); $('#mTabs').querySelector(`[data-tab="${TABS[j][0]}"]`).focus(); });
+(function swipe(){ let x0=null,y0=null; const b=$('#mBody'); b.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true}); b.addEventListener('touchend',e=>{ if(x0==null) return; const dx=e.changedTouches[0].clientX-x0, dy=e.changedTouches[0].clientY-y0; x0=null; if(Math.abs(dx)<70||Math.abs(dy)>Math.abs(dx)) return; if(e.target.closest('#labPitch,.chips')) return; const i=TABS.findIndex(x=>x[0]===curTab), j=i+(dx<0?1:-1); if(j>=0&&j<TABS.length) showTab(TABS[j][0],dx>0); },{passive:true}); })();
+$('#labLoad').addEventListener('change',e=>loadLineup(e.target.value));
+$('#tAdd').addEventListener('submit',e=>{e.preventDefault(); const mt=$('#tMatch').value.trim(), sel=$('#tSel').value.trim(); if(!mt||!sel) return; ticket.push({match:mt.slice(0,80),sel:sel.slice(0,80),odd:Math.max(0,parseFloat($('#tOdd').value.replace(',','.'))||0),p:0,why:''}); $('#tSel').value='';$('#tOdd').value=''; renderTicket(); });
+$('#tLegs').addEventListener('change',e=>{ const i=e.target.dataset.lp; if(i===undefined) return; const v=parseFloat(e.target.value); ticket[+i].p = v>0&&v<=100 ? v/100 : 0; renderTicket(); });
+$('#tClear').addEventListener('click',()=>{ ticket=[]; renderTicket(); });
+$('#tShot').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) ticketFromShot(f); });
+$('#tAI').addEventListener('click',ticketAdvice);
+$('#micBtn').addEventListener('click',micClick);
+$('#tCard').addEventListener('click',()=>showCard('ticket'));
+$('#pubShare').addEventListener('click',()=>showCard('bilan'));
+$('#cardClose').addEventListener('click',()=>{$('#cardBox').hidden=true});
+$('#cardDl').addEventListener('click',async()=>{ if(!dls||!cardBlob) return; try{ await dls.save({filename:'gunball-ticket-'+localDay()+'.png',data:cardBlob}); }catch(e){} });
+$('#cardTxt').addEventListener('click',async()=>{ const known=ticket.filter(l=>l.p>0), P=known.length?Math.round(known.reduce((a,l)=>a*l.p,1)*100):null; const txt=`Ticket du jour · Gunball Prono AI\n`+ticket.map(l=>`- ${l.match} : ${l.sel}${l.p?` (${Math.round(l.p*100)} %)`:''}${l.odd>1?` @ ${fmtOdd(l.odd)}`:''}`).join('\n')+(P!=null?`\nChance estimée : ${P} %`:'')+`\n18+ · estimation, pas une certitude`; try{ await navigator.clipboard.writeText(txt); $('#cardTxt').textContent='Texte copié'; setTimeout(()=>$('#cardTxt').textContent='Copier le texte du ticket',1800); }catch(e){} });
+$('#tPub').addEventListener('click',publishTicket);
+$('#minOdd').value=fmtOdd(MIN_ODD);
+$('#minOdd').addEventListener('change',e=>{ const v=parseFloat(String(e.target.value).replace(',','.')); MIN_ODD = v>=1.01&&v<=20 ? Math.round(v*100)/100 : 1.10; store.set('minOdd',MIN_ODD); e.target.value=fmtOdd(MIN_ODD); });
+$('#labReset').addEventListener('click',()=>{animId++;labHist.push(labPos.map(p=>[...p]));labStyle=null;labDefault();renderLabControls();drawLab()});
+$('#labUndo').addEventListener('click',()=>{animId++;const p=labHist.pop();if(p){labPos=p;drawLab()}});
+$('#askForm').addEventListener('submit',e=>{e.preventDefault();ask($('#askIn').value)});
+$('#askFile').addEventListener('change',async e=>{ for(const f of [...e.target.files].slice(0,4-pending.length)) pending.push(await shrink(f)); e.target.value=''; renderThumbs(); $('#askIn').focus(); });
+addEventListener('hashchange',route);
+addEventListener('resize',()=>{ moveInd($('nav.tabs'),$('nav.tabs a[aria-current=page]')); moveInd($('#mTabs'),$('#mTabs [aria-selected=true]')); });
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&curView==='accueil') heroPitch(); });
+
+/* ================= DÉMARRAGE ================= */
+const saved=store.get('snap',null);
+if(saved&&Array.isArray(saved.MATCHES)&&saved.dataDate>SNAP_DATE){ const ok=saved.MATCHES.map(m=>m&&m.h&&m.a&&m.p?m:null).filter(Boolean); if(ok.length){ MATCHES=ok; dataDate=saved.dataDate; dataTime=saved.dataTime||''; aiSourced=true; ok.forEach(m=>{ if(!COMPS[m.comp]) COMPS[m.comp]={n:m.comp,s:m.comp,f:''}; }); } }
+history=store.get('hist',[]); seedHistory(); store.set('hist',history);
+labDefault(); saveTicket(); route();
+setTimeout(()=>$('#splash').classList.add('off'), RM?0:1000);
+(async()=>{
+  try{ if(window.claude&&window.claude.use){
+    const s=await window.claude.use('sample'); if(s){ sample=s; try{ const l=await s.limits(); if(l&&l.webSearch) $('#webWrap').hidden=false; if(l&&l.images){ canImg=true; $('#attachBtn').hidden=false; $('#tShotBtn').hidden=false; } }catch(e){} }
+    try{ tts=await window.claude.use('tts'); if(tts) $('#voiceWrap').hidden=false; }catch(e){}
+    try{ dict=await window.claude.use('dictation'); if(dict){ $('#micBtn').hidden=false;
+      dict.onPartial(({text})=>{ $('#askIn').value=(micText+' '+text).trim(); });
+      dict.onFinal(({text})=>{ micText=(micText+' '+text).trim(); $('#askIn').value=micText; });
+      dict.onState(({state})=>{ if(state==='listening') setMic(true); else if(state==='idle'){ const was=micOn; setMic(false); if(was&&voiceMode()&&$('#askIn').value.trim()) ask($('#askIn').value); } });
+    } }catch(e){}
+    try{ dls=await window.claude.use('downloads'); }catch(e){}
+    const d=await window.claude.use('db'), u=await window.claude.use('user'); userNs=u;
+    if(u){ try{ isOwner=!!(await u.isOwner()); }catch(e){} if(isOwner) $('#tPub').hidden=false; }
+    if(d&&u){ const id=await u.id(); if(id){ db=d; uid=id; loadShared(); const snap=await db.collection(`data/users/${uid}/hist`).get(); const remote=(snap.docs||[]).map(x=>x.data()).filter(x=>x&&x.key);
+      for(const r of remote){ const i=history.findIndex(h=>h.key===r.key); if(i<0) history.push({...r}); else if(r.res&&!history[i].res) history[i]={...r}; }
+      store.set('hist',history); if(location.hash==='#modele') renderModel(); } }
+  } }catch(e){}
+})();
+if('serviceWorker' in navigator && !window.claude){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+}
+</script>
+</body>
+</html>
