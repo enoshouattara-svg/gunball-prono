@@ -129,6 +129,11 @@ export default {
         return res;
       } catch (e) { return new Response('{}', { status: 504 }); } finally { clearTimeout(t); }
     };
+    const cacheKey = typeof body.cache === 'string' && /^refresh-\d{4}-\d{2}-\d{2}$/.test(body.cache) && env.DB ? 'cache/' + body.cache : null;
+    if (cacheKey) {
+      const hit = await env.DB.get(cacheKey, 'json');
+      if (hit && hit.text) return new Response(JSON.stringify({ t: hit.text }) + '\n' + JSON.stringify({ done: true, sources: [], model: hit.model, web: true, cached: true }) + '\n', { headers: { ...h, 'Content-Type': 'application/x-ndjson' } });
+    }
     let r, model, tried = [], web = false, kind = 'gemini';
 
     // 1) Groq d'abord (rapide), sauf s'il y a des images à lire
@@ -194,7 +199,7 @@ export default {
     const { readable, writable } = new TransformStream();
     (async () => {
       const w = writable.getWriter(); const reader = r.body.getReader();
-      let buf = '', sources = [];
+      let buf = '', sources = [], full = '';
       const send = o => w.write(enc.encode(JSON.stringify(o) + '\n'));
       try {
         for (;;) {
@@ -206,14 +211,15 @@ export default {
             if (!line.startsWith('data:')) continue;
             const dat = line.slice(5).trim(); if (dat === '[DONE]') continue;
             let ev; try { ev = JSON.parse(dat); } catch { continue; }
-            if (kind === 'groq') { const t = (((ev.choices || [])[0] || {}).delta || {}).content; if (t) await send({ t }); continue; }
+            if (kind === 'groq') { const t = (((ev.choices || [])[0] || {}).delta || {}).content; if (t) { full += t; await send({ t }); } continue; }
             const cand = (ev.candidates || [])[0] || {};
             const t = ((cand.content || {}).parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
-            if (t) await send({ t });
+            if (t) { full += t; await send({ t }); }
             const ch = ((cand.groundingMetadata || {}).groundingChunks || []).map(c => c.web).filter(Boolean);
             if (ch.length) sources = ch.map(x => ({ title: x.title || '', url: x.uri || '' })).slice(0, 6);
           }
         }
+        if (cacheKey && web && /"matches"\s*:\s*\[\s*\{/.test(full)) await env.DB.put(cacheKey, JSON.stringify({ text: full, model }), { expirationTtl: 10800 });
         await send({ done: true, sources, model, web });
       } catch (e) { await send({ error: 'coupure' }); }
       finally { await w.close(); }
