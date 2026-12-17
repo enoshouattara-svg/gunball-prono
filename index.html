@@ -688,7 +688,7 @@ async function ticketFromShot(file){
     const legs=(r&&Array.isArray(r.legs)?r.legs:[]).slice(0,20).map(l=>({match:String(l.match||'Match').slice(0,80),sel:String(l.sel||'Sélection').slice(0,80),odd:Math.max(0,Math.min(1000,+l.odd||0)),p:Math.max(0,Math.min(1,+l.p||0)),why:String(l.why||'').slice(0,140)}));
     if(!legs.length) throw 0;
     ticket=legs; renderTicket(); $('#tStep').textContent=`${legs.length} sélection(s) lue(s).`;
-  }catch(e){ $('#tStep').textContent= e&&e.code==='rate_limited'?'Trop de demandes, réessayez dans un moment.':'Je n\'ai pas pu lire ce ticket. Essayez une capture plus nette.'; }
+  }catch(e){ $('#tStep').textContent= e&&e.code==='rate_limited'?'Limite gratuite de Gemini atteinte pour le moment : réessayez dans une minute.':'Je n\'ai pas pu lire ce ticket. Essayez une capture plus nette.'; }
 }
 async function ticketAdvice(){
   if(!ticket.length) return; if(!sample){ $('#tAdvice').hidden=false; $('#tAdviceTxt').textContent='L\'IA n\'est disponible que sur claude.ai.'; return; }
@@ -696,7 +696,7 @@ async function ticketAdvice(){
   try{
     const r=await sample(`${SYS}\nAujourd'hui : ${localDay()}. Analyse ce ticket sélection par sélection (infos à jour, blessés, horaires, cotes actuelles des bookmakers ; signale toute sélection dont la cote est sous ${fmtOdd(MIN_ODD)} et propose un autre pronostic sur le même match à cote ${fmtOdd(MIN_ODD)} ou plus), donne pour chacune une chance en %, classe-les de la plus sûre à la plus risquée, dis laquelle retirer ou remplacer et par quoi, et termine par la chance globale. Texte simple, sans Markdown.\nTicket : ${JSON.stringify(ticket.map(l=>({match:l.match,pronostic:l.sel,cote:l.odd||null,chance_estimee:l.p?Math.round(l.p*100)+'%':null})))}`,{webSearch:true,cache:false,onText:({text})=>{$('#tAdviceTxt').textContent=text}});
     $('#tAdviceTxt').textContent=r.text; lastSpeak=r.text; $('#tStep').textContent='Analyse terminée.';
-  }catch(e){ $('#tAdviceTxt').textContent= e&&e.code==='rate_limited'?'Trop de demandes, réessayez dans un moment.':'Je n\'ai pas pu analyser le ticket.'; }
+  }catch(e){ $('#tAdviceTxt').textContent= e&&e.code==='rate_limited'?'Limite gratuite de Gemini atteinte pour le moment : réessayez dans une minute.':'Je n\'ai pas pu analyser le ticket.'; }
 }
 function moveInd(container,el){ const ind=container.querySelector('.ind'); if(!ind||!el) return; ind.style.left=el.offsetLeft+'px'; ind.style.width=el.offsetWidth+'px'; }
 function showTab(tab,dirLeft){
@@ -893,7 +893,7 @@ async function ask(q){
     out.textContent=r.text; let fin=out; if(r.sources&&r.sources.length){out.remove();fin=addMsg('assistant',r.text,r.sources)} fin.dataset.txt=r.text; if(tts){ const b=document.createElement('button'); b.className='btn'; b.dataset.speak=''; b.style.cssText='min-height:36px;padding:4px 12px;margin-top:8px;display:flex'; b.textContent='Écouter'; fin.append(b); }
     chatLog.push({role:'assistant',content:r.text});
     if(voiceMode()) speak(r.text);
-  }catch(e){ out.textContent = e&&e.code==='not_granted' ? 'L\'accès à Claude n\'a pas été autorisé.' : e&&e.code==='rate_limited' ? 'Trop de demandes, réessayez dans un moment.' : 'Je n\'ai pas pu répondre. '+(e&&e.message&&e.code==='error'?e.message:'Réessayez.'); chatLog.pop(); }
+  }catch(e){ out.textContent = e&&e.code==='not_granted' ? 'L\'accès à Claude n\'a pas été autorisé.' : e&&e.code==='rate_limited' ? 'Limite gratuite de Gemini atteinte pour le moment : réessayez dans une minute.' : 'Je n\'ai pas pu répondre. '+(e&&e.message&&e.code==='error'?e.message:'Réessayez.'); chatLog.pop(); }
   finally{ $('#askBtn').disabled=false; }
 }
 const BIG=[['Ligue des champions','Analyse approfondie des prochains matchs de Ligue des champions, avec pronostics classés du plus fiable au moins fiable.'],['Coupe du monde','Analyse approfondie des prochains matchs de Coupe du monde (ou de ses qualifications), avec pronostics classés du plus fiable au moins fiable.'],["Coupe d'Afrique","Analyse approfondie des prochains matchs de la Coupe d'Afrique des nations (ou de ses qualifications), avec pronostics classés du plus fiable au moins fiable."],['Ligue Europa','Analyse approfondie des prochains matchs de Ligue Europa, avec pronostics classés du plus fiable au moins fiable.']];
@@ -1109,8 +1109,18 @@ function standalone(){
       const messages=typeof input==='string'?[{role:'user',content:input}]:input;
       const images=[]; for(const b of (o.images||[])){ try{ images.push({mime:b.type&&/^image\/(jpeg|png|webp)$/.test(b.type)?b.type:'image/jpeg',data:await b64(b)}); }catch(e){} }
       const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,images,web:!!o.webSearch})});
-      const d=await r.json().catch(()=>({}));
-      if(!r.ok) throw {code:d.error==='rate_limited'?'rate_limited':'error',message:d.error==='clé manquante'?'Le relais ne trouve pas la clé : son nom doit être exactement GEMINI_KEY dans Cloudflare.':d.error==='gemini_error'?'Gemini a refusé la demande (code '+(d.status||'?')+'). Vérifiez la clé.':(d.error||'Erreur')};
+      let d={};
+      if(r.ok&&/ndjson/.test(r.headers.get('content-type')||'')){
+        const rd=r.body.getReader(), dec=new TextDecoder(); let buf='', text='';
+        for(;;){ const {done,value}=await rd.read(); if(done) break; buf+=dec.decode(value,{stream:true}); let i;
+          while((i=buf.indexOf('\n'))>=0){ const line=buf.slice(0,i); buf=buf.slice(i+1); let ev; try{ev=JSON.parse(line)}catch(e){continue}
+            if(ev.t){ text+=ev.t; if(o.onText) try{o.onText({text})}catch(e){} }
+            if(ev.done) d={...ev}; if(ev.error&&!text) throw {code:'error',message:'La réponse a été coupée. Réessayez.'}; } }
+        d.text=text;
+      } else {
+        d=await r.json().catch(()=>({}));
+        if(!r.ok) throw {code:d.error==='rate_limited'?'rate_limited':'error',message:d.error==='clé manquante'?'Le relais ne trouve pas la clé : son nom doit être exactement GEMINI_KEY dans Cloudflare.':d.error==='gemini_error'?'Gemini est surchargé pour le moment (code '+(d.status||'?')+'). Réessayez dans une minute.':(d.error||'Erreur')};
+      }
       const out={text:String(d.text||'')+(o.webSearch&&d.web===false?'\n\n(Recherche web indisponible pour le moment : ces infos peuvent ne pas être à jour, vérifiez les compositions et les cotes.)':''),sources:Array.isArray(d.sources)?d.sources:[]};
       out.web=d.web!==false; if(o.onText) try{o.onText({text:out.text})}catch(e){}
       return out;
