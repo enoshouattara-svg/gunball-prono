@@ -108,36 +108,63 @@ export default {
     if (body.web && Date.now() > NO_WEB_UNTIL) payload.tools = [{ google_search: {} }];
 
     const call = async (model, p) => {
-      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 40000);
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 60000);
       const gc = { ...p.generationConfig };
       if (/gemini-3/.test(model)) gc.thinkingConfig = { thinkingLevel: 'low' };
-      else if (/gemini-2\.5-flash/.test(model)) gc.thinkingConfig = { thinkingBudget: 0 };
+      const go = q => fetch(`${API}/models/${model}:streamGenerateContent?alt=sse`, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY }, body: JSON.stringify(q) });
       try {
-        let res = await fetch(`${API}/models/${model}:generateContent`, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY }, body: JSON.stringify({ ...p, generationConfig: gc }) });
-        if (res.status === 400 && gc.thinkingConfig) res = await fetch(`${API}/models/${model}:generateContent`, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY }, body: JSON.stringify(p) });
+        let res = await go({ ...p, generationConfig: gc });
+        if (res.status === 400 && gc.thinkingConfig) res = await go(p);
         return res;
       } catch (e) { return new Response('{}', { status: 504 }); } finally { clearTimeout(t); }
     };
     const models = await listModels(env.GEMINI_KEY);
-    const retry = st => st === 429 || st === 404 || st >= 500;
-    let r, data, model, tried = [], web = !!payload.tools;
-    for (let pass = 0; pass < (web ? 2 : 1); pass++) {
-    if (pass === 1) { if (r.ok || r.status !== 429) break; delete payload.tools; web = false; NO_WEB_UNTIL = Date.now() + 3600000; }
-    for (let k = 0; k < models.length; k++) {
-      model = models[(BEST + k) % models.length];
-      r = await call(model, payload);
-      tried.push(model + ':' + r.status);
-      if (r.ok) { BEST = (BEST + k) % models.length; break; }
-      if (!retry(r.status)) break;
+    let r, model, tried = [], web = !!payload.tools;
+    if (web) {
+      model = models[BEST % models.length];
+      r = await call(model, payload); tried.push(model + ':web:' + r.status);
+      if (!r.ok) { delete payload.tools; web = false; if (r.status === 429) NO_WEB_UNTIL = Date.now() + 3600000; }
     }
+    if (!r || !r.ok) {
+      for (let k = 0; k < Math.min(models.length, 3); k++) {
+        model = models[(BEST + k) % models.length];
+        r = await call(model, payload); tried.push(model + ':' + r.status);
+        if (r.ok) { BEST = (BEST + k) % models.length; break; }
+        if (!(r.status === 429 || r.status === 404 || r.status >= 500)) break;
+      }
     }
-    data = await r.json().catch(() => ({}));
-    if (!r.ok) return json({ error: r.status === 429 ? 'rate_limited' : 'gemini_error', status: r.status, tried, detail: String(((data.error || {}).message) || '').slice(0, 200) }, r.status === 429 ? 429 : 502, h);
+    if (!r.ok) {
+      const data = await r.json().catch(() => ({}));
+      return json({ error: r.status === 429 ? 'rate_limited' : 'gemini_error', status: r.status, tried, detail: String(((data.error || {}).message) || '').slice(0, 200) }, r.status === 429 ? 429 : 502, h);
+    }
 
-    const cand = (data.candidates || [])[0] || {};
-    const text = ((cand.content || {}).parts || []).map(p => p.text || '').join('');
-    const chunks = ((cand.groundingMetadata || {}).groundingChunks || []);
-    const sources = chunks.map(c => c.web).filter(Boolean).map(w => ({ title: w.title || '', url: w.uri || '' })).slice(0, 6);
-    return json({ text, sources, model, web }, 200, h);
+    // Réponse en direct : le texte arrive morceau par morceau (une ligne JSON par morceau).
+    const enc = new TextEncoder(), dec = new TextDecoder();
+    const { readable, writable } = new TransformStream();
+    (async () => {
+      const w = writable.getWriter(); const reader = r.body.getReader();
+      let buf = '', sources = [];
+      const send = o => w.write(enc.encode(JSON.stringify(o) + '\n'));
+      try {
+        for (;;) {
+          const { done, value } = await reader.read(); if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let i;
+          while ((i = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+            if (!line.startsWith('data:')) continue;
+            let ev; try { ev = JSON.parse(line.slice(5)); } catch { continue; }
+            const cand = (ev.candidates || [])[0] || {};
+            const t = ((cand.content || {}).parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+            if (t) await send({ t });
+            const ch = ((cand.groundingMetadata || {}).groundingChunks || []).map(c => c.web).filter(Boolean);
+            if (ch.length) sources = ch.map(x => ({ title: x.title || '', url: x.uri || '' })).slice(0, 6);
+          }
+        }
+        await send({ done: true, sources, model, web });
+      } catch (e) { await send({ error: 'coupure' }); }
+      finally { await w.close(); }
+    })();
+    return new Response(readable, { headers: { ...h, 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-cache' } });
   },
 };
