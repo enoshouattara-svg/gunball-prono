@@ -1111,7 +1111,7 @@ function standalone(){
       const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,images,web:!!o.webSearch})});
       const d=await r.json().catch(()=>({}));
       if(!r.ok) throw {code:d.error==='rate_limited'?'rate_limited':'error',message:d.error==='clé manquante'?'Le relais ne trouve pas la clé : son nom doit être exactement GEMINI_KEY dans Cloudflare.':d.error==='gemini_error'?'Gemini a refusé la demande (code '+(d.status||'?')+'). Vérifiez la clé.':(d.error||'Erreur')};
-      const out={text:String(d.text||''),sources:Array.isArray(d.sources)?d.sources:[]};
+      const out={text:String(d.text||'')+(o.webSearch&&d.web===false?'\n\n(Recherche web indisponible pour le moment : ces infos peuvent ne pas être à jour, vérifiez les compositions et les cotes.)':''),sources:Array.isArray(d.sources)?d.sources:[]};
       if(o.onText) try{o.onText({text:out.text})}catch(e){}
       return out;
     };
