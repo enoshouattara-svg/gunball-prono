@@ -1141,7 +1141,7 @@ function standalone(){
     const rnd=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
     const myUid=store.get('uid','')||('u'+rnd().slice(0,20)); store.set('uid',myUid);
     const tok=store.get('tok','')||rnd()+rnd(); store.set('tok',tok);
-    const qa=new URLSearchParams(location.search).get('admin'); if(qa){ store.set('adminCode',qa); history.replaceState(null,'',location.pathname+location.hash); }
+    const qa=new URLSearchParams(location.search).get('admin'); if(qa){ store.set('adminCode',qa); window.history.replaceState(null,'',location.pathname+location.hash); }
     const code=store.get('adminCode','');
     const post=async b=>{ const r=await fetch(dbUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}); const d=await r.json().catch(()=>({})); if(!r.ok) throw {message:d.error||'Erreur'}; return d; };
     db={
