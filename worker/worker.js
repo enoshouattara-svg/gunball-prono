@@ -136,7 +136,7 @@ export default {
       const gmsgs = msgs.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 30000) }));
       const gcall = async (mdl, withWeb) => {
         const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 30000);
-        const q = { model: mdl, messages: gmsgs, stream: true, temperature: 0.6, max_completion_tokens: 2500 };
+        const q = { model: mdl, messages: gmsgs, stream: true, temperature: 0.6, max_completion_tokens: 6000 };
         if (/gpt-oss/.test(mdl)) { q.reasoning_effort = 'low'; if (withWeb) q.tools = [{ type: 'browser_search' }]; }
         try { return await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY }, body: JSON.stringify(q) }); }
         catch (e) { return new Response('{}', { status: 504 }); } finally { clearTimeout(t); }
