@@ -30,6 +30,56 @@ function cors(origin) {
 }
 const json = (obj, status, h) => new Response(JSON.stringify(obj), { status, headers: { ...h, 'Content-Type': 'application/json' } });
 
+
+// ===== Base de données (bilan public, résultats, défis) dans Cloudflare KV =====
+const COLS = ['public', 'results', 'contest'];
+const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const okId = v => typeof v === 'string' && /^[\w-]{1,80}$/.test(v);
+
+async function handleDb(body, env, h) {
+  if (!env.DB) return json({ error: 'base absente' }, 500, h);
+  const owner = !!(env.OWNER_CODE && typeof body.code === 'string' && body.code === env.OWNER_CODE);
+  if (body.op === 'whoami') return json({ owner }, 200, h);
+  if (body.op === 'list') {
+    if (!COLS.includes(body.col)) return json({ error: 'collection inconnue' }, 400, h);
+    const docs = [];
+    let cursor;
+    do {
+      const l = await env.DB.list({ prefix: body.col + '/', cursor });
+      const vals = await Promise.all(l.keys.map(k => env.DB.get(k.name, 'json')));
+      vals.forEach(v => v && docs.push(v));
+      cursor = l.list_complete ? null : l.cursor;
+    } while (cursor && docs.length < 2000);
+    return json({ docs }, 200, h);
+  }
+  if (body.op === 'set') {
+    const [col, id, extra] = String(body.path || '').split('/');
+    if (!COLS.includes(col) || !okId(id) || extra !== undefined) return json({ error: 'chemin invalide' }, 400, h);
+    const doc = body.doc;
+    const raw = JSON.stringify(doc || null);
+    if (!doc || typeof doc !== 'object' || raw.length > 20000) return json({ error: 'document invalide' }, 400, h);
+    const key = col + '/' + id;
+    if (col === 'public' || col === 'results') {
+      if (!owner) return json({ error: 'organisateur seulement' }, 403, h);
+      if (col === 'public') {
+        const old = await env.DB.get(key, 'json');
+        if (old && old.res) return json({ error: 'résultat verrouillé' }, 409, h);
+        if (old && (old.sel !== doc.sel || old.match !== doc.match || old.at !== doc.at)) return json({ error: 'pronostic verrouillé' }, 409, h);
+      }
+    } else {
+      if (!okId(body.uid) || body.uid !== id || typeof body.token !== 'string' || body.token.length < 16) return json({ error: 'joueur invalide' }, 403, h);
+      const th = await sha(body.token), tk = 'tok/' + id, saved = await env.DB.get(tk);
+      if (saved && saved !== th) return json({ error: 'joueur invalide' }, 403, h);
+      if (!saved) await env.DB.put(tk, th);
+      if (doc.uid !== id) return json({ error: 'joueur invalide' }, 403, h);
+      if (typeof doc.name === 'string') doc.name = doc.name.replace(/[<>]/g, '').slice(0, 24);
+    }
+    await env.DB.put(key, JSON.stringify(doc));
+    return json({ ok: true }, 200, h);
+  }
+  return json({ error: 'opération inconnue' }, 400, h);
+}
+
 export default {
   async fetch(req, env) {
     const origin = req.headers.get('Origin') || '';
@@ -37,10 +87,10 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: h });
     if (req.method !== 'POST') return json({ error: 'POST seulement' }, 405, h);
     if (!ALLOWED.includes(origin)) return json({ error: 'origine refusée' }, 403, h);
-    if (!env.GEMINI_KEY) return json({ error: 'clé manquante' }, 500, h);
-
     let body;
     try { body = await req.json(); } catch { return json({ error: 'requête invalide' }, 400, h); }
+    if (new URL(req.url).pathname === '/db') return handleDb(body, env, h);
+    if (!env.GEMINI_KEY) return json({ error: 'clé manquante' }, 500, h);
     const msgs = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
     if (!msgs.length) return json({ error: 'message vide' }, 400, h);
     const images = Array.isArray(body.images) ? body.images.slice(0, 4) : [];
