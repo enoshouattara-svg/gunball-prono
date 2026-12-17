@@ -1127,7 +1127,10 @@ function standalone(){
       return out;
     };
     sample=call;
-    sample.json=async(p,o={})=>{ const r=await call(p+'\nRéponds uniquement avec le JSON demandé, sans texte autour.',o); if(o.webSearch&&!r.web) throw {message:'Recherche web indisponible avec la clé gratuite : impossible de vérifier les infos du jour pour le moment.'}; const t=r.text; const a=t.indexOf('{'), z=t.lastIndexOf('}'); if(a<0||z<a) throw {message:'Réponse illisible.'}; return JSON.parse(t.slice(a,z+1)); };
+    const parseJ=t=>{ t=String(t||'').replace(/```(?:json)?/gi,''); const a=t.indexOf('{'), z=t.lastIndexOf('}'); if(a<0||z<a) return null; try{ return JSON.parse(t.slice(a,z+1)); }catch(e){ try{ return JSON.parse(t.slice(a,z+1).replace(/,\s*([}\]])/g,'$1')); }catch(e2){ return null; } } };
+    sample.json=async(p,o={})=>{ const q=p+'\nRéponds uniquement avec le JSON demandé, sans texte autour, sans Markdown.';
+      for(let k=0;k<2;k++){ const r=await call(q,o); if(o.webSearch&&!r.web) throw {message:'Limite gratuite de recherche web atteinte pour le moment. Réessayez dans une minute.'}; const j=parseJ(r.text); if(j) return j; }
+      throw {message:'Réponse illisible, réessayez.'}; };
     sample.limits=async()=>({webSearch:true,images:true});
     $('#webWrap').hidden=false; canImg=true; $('#attachBtn').hidden=false; $('#tShotBtn').hidden=false;
   }

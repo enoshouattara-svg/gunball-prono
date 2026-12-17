@@ -136,20 +136,23 @@ export default {
       const gmsgs = msgs.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 30000) }));
       const gcall = async (mdl, withWeb) => {
         const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 30000);
-        const q = { model: mdl, messages: gmsgs, stream: true, temperature: 0.6, max_completion_tokens: 6000 };
+        const q = { model: mdl, messages: gmsgs, stream: true, temperature: 0.6, max_completion_tokens: 4000 };
         if (/gpt-oss/.test(mdl)) { q.reasoning_effort = 'low'; if (withWeb) q.tools = [{ type: 'browser_search' }]; }
         try { return await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY }, body: JSON.stringify(q) }); }
         catch (e) { return new Response('{}', { status: 504 }); } finally { clearTimeout(t); }
       };
-      const gm = await listGroq(GROQ_KEY);
-      for (let k = 0; k < Math.min(gm.length, 3); k++) {
-        model = gm[k];
-        const wantWeb = body.web && /gpt-oss/.test(model) && Date.now() > NO_WEB_UNTIL;
-        r = await gcall(model, wantWeb); tried.push('groq:' + model + (wantWeb ? ':web:' : ':') + r.status);
-        if (!r.ok && wantWeb && r.status !== 401) { NO_WEB_UNTIL = Date.now() + 3600000; r = await gcall(model, false); tried.push('groq:' + model + ':' + r.status); }
-        else web = wantWeb;
-        if (r.ok) { kind = 'groq'; if (!wantWeb) web = false; break; }
-        web = false;
+      const gm = (await listGroq(GROQ_KEY)).slice(0, 3);
+      const webModels = gm.filter(m => /gpt-oss/.test(m));
+      // d'abord avec recherche web (si demandée), en changeant de modèle si l'un est saturé
+      if (body.web) for (const mdl of webModels) {
+        model = mdl; r = await gcall(mdl, true); tried.push('groq:' + mdl + ':web:' + r.status);
+        if (r.ok) { kind = 'groq'; web = true; break; }
+        if (r.status === 401) break;
+      }
+      // sinon sans recherche web
+      if (kind !== 'groq' && !(r && r.status === 401)) for (const mdl of gm) {
+        model = mdl; r = await gcall(mdl, false); tried.push('groq:' + mdl + ':' + r.status);
+        if (r.ok) { kind = 'groq'; web = false; break; }
         if (r.status === 401) break;
       }
     }
