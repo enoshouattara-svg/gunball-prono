@@ -800,6 +800,7 @@ Pour chaque pronostic : un niveau de confiance (faible, moyen, élevé), les 2 o
 Si une capture montre un ticket, analyse chaque sélection une par une, dis laquelle est la plus risquée et donne ton avis global. Ne présente jamais un pronostic comme certain et rappelle en une courte phrase de ne miser que ce qu'on peut se permettre de perdre quand il est question de paris.`;
 async function refreshAI(){
   if(!sample){ $('#aiLoad').classList.add('on'); $('#aiStep').textContent='L\'IA n\'est pas disponible dans cet affichage.'; $('#aiSub').textContent='L\'assistant IA n\'est pas encore branché sur ce site.'; return; }
+  if(!window.claude&&store.get('webOk','')!=='1'){ $('#aiLoad').classList.add('on'); $('#aiStep').textContent='Actualisation automatique indisponible pour le moment.'; $('#aiSub').textContent='Trouver les matchs du jour demande la recherche web, qui n\'est pas incluse dans la clé Gemini gratuite. Posez vos questions sur n\'importe quel match dans l\'Assistant.'; return; }
   const today=localDay(), tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
   document.querySelectorAll('[data-refresh]').forEach(b=>b.disabled=true);
   $('#aiLoad').classList.add('on'); const steps=['L\'IA cherche les matchs du jour…','Vérification des horaires et des reports…','Lecture des blessures et suspensions…','Calcul des scénarios et des incertitudes…'];let si=0;$('#aiStep').textContent=steps[0];$('#aiSub').textContent='Recherche web en cours, cela peut prendre une minute.';
