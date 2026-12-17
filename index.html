@@ -372,6 +372,7 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:13.5px}
 <label class="row" style="gap:8px"><input type="checkbox" id="askDeep" style="min-height:auto;width:20px;height:20px"> Analyse approfondie (plus lente)</label>
 <label class="row" style="gap:8px" id="voiceWrap" hidden><input type="checkbox" id="askVoice" style="min-height:auto;width:20px;height:20px"> Mode vocal : envoi auto et réponse lue</label>
 </div>
+<div id="keyBox" class="card" style="margin-top:12px;padding:12px" hidden><b>Organisateur : clé Groq</b><p class="small mute" id="keySt" style="margin:4px 0 8px">Collez votre clé Groq (elle commence par gsk_). Elle est envoyée directement à votre relais, jamais affichée.</p><div class="row" style="gap:8px;flex-wrap:nowrap"><input id="keyIn" type="password" autocomplete="off" placeholder="gsk_…" style="flex:1;min-width:0"><button class="btn main" id="keyBtn" type="button">Enregistrer</button></div></div>
 </div>
 </div></section>
 </main>
@@ -1161,7 +1162,9 @@ function standalone(){
     };
     uid=myUid;
     userNs={profiles:async ids=>{ const o={}; ids.forEach(i=>{ const c=contest.find(x=>x.uid===i); if(c&&c.name) o[i]={name:c.name}; }); return o; }};
-    if(code){ post({op:'whoami',code}).then(d=>{ isOwner=!!d.owner; if(isOwner){ $('#tPub').hidden=false; if(curView==='modele') renderPublic(); if(curView==='defis') renderDefis(); } }).catch(()=>{}); }
+    if(code){ post({op:'whoami',code}).then(d=>{ isOwner=!!d.owner; if(isOwner){ $('#tPub').hidden=false; $('#keyBox').hidden=false; post({op:'keystatus'}).then(d=>{ if(d.groq) $('#keySt').textContent='Clé Groq enregistrée ✓ (vous pouvez la remplacer).'; }).catch(()=>{}); if(curView==='modele') renderPublic(); if(curView==='defis') renderDefis(); } }).catch(()=>{}); }
+    $('#keyBtn').addEventListener('click',async()=>{ const k=$('#keyIn').value.trim(); if(!k) return; $('#keyBtn').disabled=true; $('#keySt').textContent='Vérification de la clé…';
+      try{ await post({op:'setkey',code,key:k}); $('#keyIn').value=''; $('#keySt').textContent='Clé Groq enregistrée ✓ L\'assistant utilise maintenant Groq.'; }catch(e){ $('#keySt').textContent=e.message||'Échec.'; } finally{ $('#keyBtn').disabled=false; } });
     loadShared();
   }
   dls={save:async({filename,data})=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(data); a.download=filename; document.body.append(a); a.click(); a.remove(); }};
