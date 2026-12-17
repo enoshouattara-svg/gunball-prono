@@ -1112,11 +1112,11 @@ function standalone(){
       const d=await r.json().catch(()=>({}));
       if(!r.ok) throw {code:d.error==='rate_limited'?'rate_limited':'error',message:d.error==='clé manquante'?'Le relais ne trouve pas la clé : son nom doit être exactement GEMINI_KEY dans Cloudflare.':d.error==='gemini_error'?'Gemini a refusé la demande (code '+(d.status||'?')+'). Vérifiez la clé.':(d.error||'Erreur')};
       const out={text:String(d.text||'')+(o.webSearch&&d.web===false?'\n\n(Recherche web indisponible pour le moment : ces infos peuvent ne pas être à jour, vérifiez les compositions et les cotes.)':''),sources:Array.isArray(d.sources)?d.sources:[]};
-      if(o.onText) try{o.onText({text:out.text})}catch(e){}
+      out.web=d.web!==false; if(o.onText) try{o.onText({text:out.text})}catch(e){}
       return out;
     };
     sample=call;
-    sample.json=async(p,o={})=>{ const r=await call(p+'\nRéponds uniquement avec le JSON demandé, sans texte autour.',o); const t=r.text; const a=t.indexOf('{'), z=t.lastIndexOf('}'); if(a<0||z<a) throw {message:'Réponse illisible.'}; return JSON.parse(t.slice(a,z+1)); };
+    sample.json=async(p,o={})=>{ const r=await call(p+'\nRéponds uniquement avec le JSON demandé, sans texte autour.',o); if(o.webSearch&&!r.web) throw {message:'Recherche web indisponible avec la clé gratuite : impossible de vérifier les infos du jour pour le moment.'}; const t=r.text; const a=t.indexOf('{'), z=t.lastIndexOf('}'); if(a<0||z<a) throw {message:'Réponse illisible.'}; return JSON.parse(t.slice(a,z+1)); };
     sample.limits=async()=>({webSearch:true,images:true});
     $('#webWrap').hidden=false; canImg=true; $('#attachBtn').hidden=false; $('#tShotBtn').hidden=false;
   }
