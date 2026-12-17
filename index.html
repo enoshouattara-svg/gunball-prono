@@ -812,7 +812,7 @@ Cherche sur le web les 5 rencontres de football les plus intéressantes programm
 Réponds uniquement avec un objet JSON de cette forme :
 {"date":"${today}","matches":[{"id":"court-sans-espace","comp":{"name":"nom de la compétition en français","short":"nom court","flag":"eng|esp|ita|fra|ger|ksa|autre"},"stage":"tour ou journée","ko":"date et heure ISO 8601 en UTC","venue":"stade, ville","home":{"name":"","color":"#hex","color2":"#hex"},"away":{"name":"","color":"#hex","color2":"#hex"},"prob":{"home":0,"draw":0,"away":0,"spread":8},"xg":[0,0],"confidence":1,"idx":{"home":[6 entiers 0-100: attaque,défense,forme,profondeur,absences,motivation],"away":[6 entiers]},"form":{"home":["V","N","D"] ou null,"away":null},"facts":[["fait vérifié","source"]],"absences":{"home":["nom (raison)"],"away":[]},"lineups":null ou {"home":{"formation":"4-3-3","players":[11 noms, gardien d'abord, défense à attaque, "?" si inconnu]},"away":{...}},"factors":[""],"missing":[""],"contra":[""],"sources":[["nom","https://..."]]}]}
 prob en pourcentages entiers dont la somme fait 100, sur 90 minutes. confidence vaut 1, 2 ou 3. Ne mets dans facts que des informations trouvées dans les sources.`;
-    const r=await sample.json(prompt,{webSearch:true,modelTier:'complex',cache:false});
+    const r=await sample.json(prompt,{webSearch:true,modelTier:'complex',cache:false,cacheKey:'refresh-'+today});
     const list=(r&&Array.isArray(r.matches)?r.matches:[]).slice(0,5).map(normalize).filter(Boolean);
     if(!list.length) throw {message:'Aucune rencontre fiable trouvée pour aujourd\'hui.'};
     MATCHES=list; dataDate=String(r.date||today).slice(0,10); dataTime=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}); aiSourced=true;
@@ -1109,7 +1109,7 @@ function standalone(){
     const call=async(input,o={})=>{
       const messages=typeof input==='string'?[{role:'user',content:input}]:input;
       const images=[]; for(const b of (o.images||[])){ try{ images.push({mime:b.type&&/^image\/(jpeg|png|webp)$/.test(b.type)?b.type:'image/jpeg',data:await b64(b)}); }catch(e){} }
-      const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,images,web:!!o.webSearch})});
+      const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,images,web:!!o.webSearch,cache:o.cacheKey})});
       let d={};
       if(r.ok&&/ndjson/.test(r.headers.get('content-type')||'')){
         const rd=r.body.getReader(), dec=new TextDecoder(); let buf='', text='';
