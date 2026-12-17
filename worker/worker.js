@@ -1,7 +1,22 @@
 // Gunball Prono AI — relais vers Gemini (Cloudflare Worker).
 // La clé Gemini n'est JAMAIS dans ce fichier : elle est rangée dans le secret GEMINI_KEY du Worker.
 const ALLOWED = ['https://enoshouattara-svg.github.io'];
-const MODEL = 'gemini-2.5-flash';
+const API = 'https://generativelanguage.googleapis.com/v1beta';
+let MODEL = null; // choisi automatiquement parmi les modèles Gemini disponibles pour la clé
+
+async function pickModel(key, fresh) {
+  if (MODEL && !fresh) return MODEL;
+  const r = await fetch(`${API}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } });
+  const d = await r.json().catch(() => ({}));
+  const names = (d.models || [])
+    .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+    .map(m => String(m.name || '').replace('models/', ''));
+  const ver = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+  const plain = names.filter(n => /^gemini-[\d.]+-flash$/.test(n)).sort((a, b) => ver(b) - ver(a));
+  const anyFlash = names.filter(n => /flash/.test(n) && !/image|tts|live|audio|embed|thinking|exp/.test(n)).sort((a, b) => ver(b) - ver(a));
+  MODEL = (names.includes('gemini-flash-latest') && 'gemini-flash-latest') || plain[0] || anyFlash[0] || names.find(n => /^gemini/.test(n)) || 'gemini-flash-latest';
+  return MODEL;
+}
 
 function cors(origin) {
   return {
@@ -39,15 +54,18 @@ export default {
     const payload = { contents, generationConfig: { temperature: 0.6 } };
     if (body.web) payload.tools = [{ google_search: {} }];
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY }, body: JSON.stringify(payload) });
+    const call = async (model, p) => fetch(`${API}/models/${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY }, body: JSON.stringify(p) });
+    let model = await pickModel(env.GEMINI_KEY);
+    let r = await call(model, payload);
+    if (r.status === 404) { model = await pickModel(env.GEMINI_KEY, true); r = await call(model, payload); }
+    if (!r.ok && r.status !== 429 && payload.tools) { delete payload.tools; r = await call(model, payload); }
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) return json({ error: r.status === 429 ? 'rate_limited' : 'gemini_error', status: r.status }, r.status === 429 ? 429 : 502, h);
+    if (!r.ok) return json({ error: r.status === 429 ? 'rate_limited' : 'gemini_error', status: r.status, model, detail: String(((data.error || {}).message) || '').slice(0, 200) }, r.status === 429 ? 429 : 502, h);
 
     const cand = (data.candidates || [])[0] || {};
     const text = ((cand.content || {}).parts || []).map(p => p.text || '').join('');
     const chunks = ((cand.groundingMetadata || {}).groundingChunks || []);
     const sources = chunks.map(c => c.web).filter(Boolean).map(w => ({ title: w.title || '', url: w.uri || '' })).slice(0, 6);
-    return json({ text, sources }, 200, h);
+    return json({ text, sources, model }, 200, h);
   },
 };
