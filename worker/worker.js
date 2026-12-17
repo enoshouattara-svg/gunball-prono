@@ -2,20 +2,22 @@
 // La clé Gemini n'est JAMAIS dans ce fichier : elle est rangée dans le secret GEMINI_KEY du Worker.
 const ALLOWED = ['https://enoshouattara-svg.github.io'];
 const API = 'https://generativelanguage.googleapis.com/v1beta';
-let MODEL = null; // choisi automatiquement parmi les modèles Gemini disponibles pour la clé
+let MODELS = null; // modèles Gemini disponibles pour la clé, du meilleur au plus léger
+let BEST = 0;
 
-async function pickModel(key, fresh) {
-  if (MODEL && !fresh) return MODEL;
+async function listModels(key) {
+  if (MODELS) return MODELS;
   const r = await fetch(`${API}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } });
   const d = await r.json().catch(() => ({}));
   const names = (d.models || [])
     .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-    .map(m => String(m.name || '').replace('models/', ''));
+    .map(m => String(m.name || '').replace('models/', ''))
+    .filter(n => /^gemini/.test(n) && !/image|tts|live|audio|embed|thinking|exp|robotics|computer/.test(n));
   const ver = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
-  const plain = names.filter(n => /^gemini-[\d.]+-flash$/.test(n)).sort((a, b) => ver(b) - ver(a));
-  const anyFlash = names.filter(n => /flash/.test(n) && !/image|tts|live|audio|embed|thinking|exp/.test(n)).sort((a, b) => ver(b) - ver(a));
-  MODEL = (names.includes('gemini-flash-latest') && 'gemini-flash-latest') || plain[0] || anyFlash[0] || names.find(n => /^gemini/.test(n)) || 'gemini-flash-latest';
-  return MODEL;
+  const rank = n => (/-flash$/.test(n) ? 0 : /flash-lite$/.test(n) ? 1 : /latest$/.test(n) ? 2 : /flash/.test(n) ? 3 : 4);
+  const sorted = names.sort((a, b) => rank(a) - rank(b) || ver(b) - ver(a));
+  MODELS = sorted.length ? sorted.slice(0, 6) : ['gemini-flash-latest', 'gemini-flash-lite-latest'];
+  return MODELS;
 }
 
 function cors(origin) {
@@ -54,18 +56,27 @@ export default {
     const payload = { contents, generationConfig: { temperature: 0.6 } };
     if (body.web) payload.tools = [{ google_search: {} }];
 
-    const call = async (model, p) => fetch(`${API}/models/${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY }, body: JSON.stringify(p) });
-    let model = await pickModel(env.GEMINI_KEY);
-    let r = await call(model, payload);
-    if (r.status === 404) { model = await pickModel(env.GEMINI_KEY, true); r = await call(model, payload); }
-    if (!r.ok && r.status !== 429 && payload.tools) { delete payload.tools; r = await call(model, payload); }
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) return json({ error: r.status === 429 ? 'rate_limited' : 'gemini_error', status: r.status, model, detail: String(((data.error || {}).message) || '').slice(0, 200) }, r.status === 429 ? 429 : 502, h);
+    const call = (model, p) => fetch(`${API}/models/${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY }, body: JSON.stringify(p) });
+    const models = await listModels(env.GEMINI_KEY);
+    let r, data, model, tried = [], web = !!payload.tools;
+    for (let pass = 0; pass < (web ? 2 : 1); pass++) {
+    if (pass === 1) { if (r.ok || r.status !== 429) break; delete payload.tools; web = false; }
+    for (let k = 0; k < models.length; k++) {
+      model = models[(BEST + k) % models.length];
+      tried.push(model);
+      r = await call(model, payload);
+      if (!r.ok && r.status !== 429 && r.status !== 404 && payload.tools) r = await call(model, { ...payload, tools: undefined });
+      if (r.ok) { BEST = (BEST + k) % models.length; break; }
+      if (r.status !== 429 && r.status !== 404) break;
+    }
+    }
+    data = await r.json().catch(() => ({}));
+    if (!r.ok) return json({ error: r.status === 429 ? 'rate_limited' : 'gemini_error', status: r.status, tried, detail: String(((data.error || {}).message) || '').slice(0, 200) }, r.status === 429 ? 429 : 502, h);
 
     const cand = (data.candidates || [])[0] || {};
     const text = ((cand.content || {}).parts || []).map(p => p.text || '').join('');
     const chunks = ((cand.groundingMetadata || {}).groundingChunks || []);
     const sources = chunks.map(c => c.web).filter(Boolean).map(w => ({ title: w.title || '', url: w.uri || '' })).slice(0, 6);
-    return json({ text, sources, model }, 200, h);
+    return json({ text, sources, model, web }, 200, h);
   },
 };
