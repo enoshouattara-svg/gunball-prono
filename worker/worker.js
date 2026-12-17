@@ -52,6 +52,16 @@ async function handleDb(body, env, h) {
   if (!env.DB) return json({ error: 'base absente' }, 500, h);
   const owner = !!(env.OWNER_CODE && typeof body.code === 'string' && body.code === env.OWNER_CODE);
   if (body.op === 'whoami') return json({ owner }, 200, h);
+  if (body.op === 'setkey') {
+    if (!owner) return json({ error: 'organisateur seulement' }, 403, h);
+    const k = String(body.key || '').trim();
+    if (!/^gsk_[A-Za-z0-9]{20,}$/.test(k)) return json({ error: 'Ce n\'est pas une clé Groq (elle commence par gsk_).' }, 400, h);
+    const t = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + k } });
+    if (!t.ok) return json({ error: 'Groq refuse cette clé (code ' + t.status + ').' }, 400, h);
+    await env.DB.put('cfg/groq', k); GROQ_MODELS = null;
+    return json({ ok: true }, 200, h);
+  }
+  if (body.op === 'keystatus') return json({ groq: !!(env.GROQ_KEY || await env.DB.get('cfg/groq')) }, 200, h);
   if (body.op === 'list') {
     if (!COLS.includes(body.col)) return json({ error: 'collection inconnue' }, 400, h);
     const docs = [];
@@ -102,7 +112,8 @@ export default {
     let body;
     try { body = await req.json(); } catch { return json({ error: 'requête invalide' }, 400, h); }
     if (new URL(req.url).pathname === '/db') return handleDb(body, env, h);
-    if (!env.GEMINI_KEY && !env.GROQ_KEY) return json({ error: 'clé manquante' }, 500, h);
+    const GROQ_KEY = env.GROQ_KEY || (env.DB ? await env.DB.get('cfg/groq') : null);
+    if (!env.GEMINI_KEY && !GROQ_KEY) return json({ error: 'clé manquante' }, 500, h);
     const msgs = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
     if (!msgs.length) return json({ error: 'message vide' }, 400, h);
     const images = Array.isArray(body.images) ? body.images.slice(0, 4) : [];
@@ -121,16 +132,16 @@ export default {
     let r, model, tried = [], web = false, kind = 'gemini';
 
     // 1) Groq d'abord (rapide), sauf s'il y a des images à lire
-    if (env.GROQ_KEY && !images.length) {
+    if (GROQ_KEY && !images.length) {
       const gmsgs = msgs.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 30000) }));
       const gcall = async (mdl, withWeb) => {
         const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 30000);
         const q = { model: mdl, messages: gmsgs, stream: true, temperature: 0.6, max_completion_tokens: 2500 };
         if (/gpt-oss/.test(mdl)) { q.reasoning_effort = 'low'; if (withWeb) q.tools = [{ type: 'browser_search' }]; }
-        try { return await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.GROQ_KEY }, body: JSON.stringify(q) }); }
+        try { return await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY }, body: JSON.stringify(q) }); }
         catch (e) { return new Response('{}', { status: 504 }); } finally { clearTimeout(t); }
       };
-      const gm = await listGroq(env.GROQ_KEY);
+      const gm = await listGroq(GROQ_KEY);
       for (let k = 0; k < Math.min(gm.length, 3); k++) {
         model = gm[k];
         const wantWeb = body.web && /gpt-oss/.test(model) && Date.now() > NO_WEB_UNTIL;
