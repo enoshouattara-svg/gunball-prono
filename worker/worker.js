@@ -4,6 +4,17 @@ const ALLOWED = ['https://enoshouattara-svg.github.io'];
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 let MODELS = null; // modèles Gemini disponibles pour la clé, du meilleur au plus léger
 let BEST = 0;
+let GROQ_MODELS = null;
+async function listGroq(key) {
+  if (GROQ_MODELS) return GROQ_MODELS;
+  const r = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + key } });
+  const d = await r.json().catch(() => ({}));
+  const ids = (d.data || []).map(m => m.id).filter(id => !/whisper|tts|guard|embed|vision|orpheus|playai|compound/i.test(id));
+  const pref = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile', 'moonshotai/kimi-k2-instruct', 'qwen/qwen3-32b', 'llama-3.1-8b-instant'];
+  GROQ_MODELS = [...pref.filter(x => ids.includes(x)), ...ids.filter(x => !pref.includes(x))].slice(0, 4);
+  if (!GROQ_MODELS.length) GROQ_MODELS = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile'];
+  return GROQ_MODELS;
+}
 let NO_WEB_UNTIL = 0; // la recherche web gratuite est souvent refusée : on évite de la réessayer à chaque question
 
 async function listModels(key) {
@@ -91,24 +102,13 @@ export default {
     let body;
     try { body = await req.json(); } catch { return json({ error: 'requête invalide' }, 400, h); }
     if (new URL(req.url).pathname === '/db') return handleDb(body, env, h);
-    if (!env.GEMINI_KEY) return json({ error: 'clé manquante' }, 500, h);
+    if (!env.GEMINI_KEY && !env.GROQ_KEY) return json({ error: 'clé manquante' }, 500, h);
     const msgs = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
     if (!msgs.length) return json({ error: 'message vide' }, 400, h);
     const images = Array.isArray(body.images) ? body.images.slice(0, 4) : [];
 
-    const contents = msgs.map((m, i) => {
-      const parts = [{ text: String(m.content || '').slice(0, 60000) }];
-      if (i === msgs.length - 1) for (const im of images) {
-        if (im && /^image\/(jpeg|png|webp)$/.test(im.mime) && typeof im.data === 'string' && im.data.length < 4_000_000)
-          parts.push({ inline_data: { mime_type: im.mime, data: im.data } });
-      }
-      return { role: m.role === 'assistant' ? 'model' : 'user', parts };
-    });
-    const payload = { contents, generationConfig: { temperature: 0.6 } };
-    if (body.web && Date.now() > NO_WEB_UNTIL) payload.tools = [{ google_search: {} }];
-
     const call = async (model, p) => {
-      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 60000);
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 45000);
       const gc = { ...p.generationConfig };
       if (/gemini-3/.test(model)) gc.thinkingConfig = { thinkingLevel: 'low' };
       const go = q => fetch(`${API}/models/${model}:streamGenerateContent?alt=sse`, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY }, body: JSON.stringify(q) });
@@ -118,21 +118,58 @@ export default {
         return res;
       } catch (e) { return new Response('{}', { status: 504 }); } finally { clearTimeout(t); }
     };
-    const models = await listModels(env.GEMINI_KEY);
-    let r, model, tried = [], web = !!payload.tools;
-    if (web) {
-      model = models[BEST % models.length];
-      r = await call(model, payload); tried.push(model + ':web:' + r.status);
-      if (!r.ok) { delete payload.tools; web = false; if (r.status === 429) NO_WEB_UNTIL = Date.now() + 3600000; }
-    }
-    if (!r || !r.ok) {
-      for (let k = 0; k < Math.min(models.length, 3); k++) {
-        model = models[(BEST + k) % models.length];
-        r = await call(model, payload); tried.push(model + ':' + r.status);
-        if (r.ok) { BEST = (BEST + k) % models.length; break; }
-        if (!(r.status === 429 || r.status === 404 || r.status >= 500)) break;
+    let r, model, tried = [], web = false, kind = 'gemini';
+
+    // 1) Groq d'abord (rapide), sauf s'il y a des images à lire
+    if (env.GROQ_KEY && !images.length) {
+      const gmsgs = msgs.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 30000) }));
+      const gcall = async (mdl, withWeb) => {
+        const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 30000);
+        const q = { model: mdl, messages: gmsgs, stream: true, temperature: 0.6, max_completion_tokens: 2500 };
+        if (/gpt-oss/.test(mdl)) { q.reasoning_effort = 'low'; if (withWeb) q.tools = [{ type: 'browser_search' }]; }
+        try { return await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.GROQ_KEY }, body: JSON.stringify(q) }); }
+        catch (e) { return new Response('{}', { status: 504 }); } finally { clearTimeout(t); }
+      };
+      const gm = await listGroq(env.GROQ_KEY);
+      for (let k = 0; k < Math.min(gm.length, 3); k++) {
+        model = gm[k];
+        const wantWeb = body.web && /gpt-oss/.test(model) && Date.now() > NO_WEB_UNTIL;
+        r = await gcall(model, wantWeb); tried.push('groq:' + model + (wantWeb ? ':web:' : ':') + r.status);
+        if (!r.ok && wantWeb && r.status !== 401) { NO_WEB_UNTIL = Date.now() + 3600000; r = await gcall(model, false); tried.push('groq:' + model + ':' + r.status); }
+        else web = wantWeb;
+        if (r.ok) { kind = 'groq'; if (!wantWeb) web = false; break; }
+        web = false;
+        if (r.status === 401) break;
       }
     }
+
+    // 2) Gemini en secours (et pour les images)
+    if (kind !== 'groq' && env.GEMINI_KEY) {
+      const contents = msgs.map((m, i) => {
+        const parts = [{ text: String(m.content || '').slice(0, 60000) }];
+        if (i === msgs.length - 1) for (const im of images) {
+          if (im && /^image\/(jpeg|png|webp)$/.test(im.mime) && typeof im.data === 'string' && im.data.length < 4_000_000)
+            parts.push({ inline_data: { mime_type: im.mime, data: im.data } });
+        }
+        return { role: m.role === 'assistant' ? 'model' : 'user', parts };
+      });
+      const payload = { contents, generationConfig: { temperature: 0.6 } };
+      const models = await listModels(env.GEMINI_KEY);
+      if (body.web && Date.now() > NO_WEB_UNTIL) {
+        model = models[BEST % models.length]; payload.tools = [{ google_search: {} }];
+        r = await call(model, payload); tried.push(model + ':web:' + r.status);
+        if (r.ok) web = true; else { delete payload.tools; if (r.status === 429) NO_WEB_UNTIL = Date.now() + 3600000; }
+      }
+      if (!r || !r.ok) {
+        for (let k = 0; k < Math.min(models.length, 3); k++) {
+          model = models[(BEST + k) % models.length];
+          r = await call(model, payload); tried.push(model + ':' + r.status);
+          if (r.ok) { BEST = (BEST + k) % models.length; break; }
+          if (!(r.status === 429 || r.status === 404 || r.status >= 500)) break;
+        }
+      }
+    }
+    if (!r) return json({ error: 'clé manquante' }, 500, h);
     if (!r.ok) {
       const data = await r.json().catch(() => ({}));
       return json({ error: r.status === 429 ? 'rate_limited' : 'gemini_error', status: r.status, tried, detail: String(((data.error || {}).message) || '').slice(0, 200) }, r.status === 429 ? 429 : 502, h);
@@ -153,7 +190,9 @@ export default {
           while ((i = buf.indexOf('\n')) >= 0) {
             const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
             if (!line.startsWith('data:')) continue;
-            let ev; try { ev = JSON.parse(line.slice(5)); } catch { continue; }
+            const dat = line.slice(5).trim(); if (dat === '[DONE]') continue;
+            let ev; try { ev = JSON.parse(dat); } catch { continue; }
+            if (kind === 'groq') { const t = (((ev.choices || [])[0] || {}).delta || {}).content; if (t) await send({ t }); continue; }
             const cand = (ev.candidates || [])[0] || {};
             const t = ((cand.content || {}).parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
             if (t) await send({ t });
