@@ -4,6 +4,7 @@ const ALLOWED = ['https://enoshouattara-svg.github.io'];
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 let MODELS = null; // modèles Gemini disponibles pour la clé, du meilleur au plus léger
 let BEST = 0;
+let NO_WEB_UNTIL = 0; // la recherche web gratuite est souvent refusée : on évite de la réessayer à chaque question
 
 async function listModels(key) {
   if (MODELS) return MODELS;
@@ -104,20 +105,30 @@ export default {
       return { role: m.role === 'assistant' ? 'model' : 'user', parts };
     });
     const payload = { contents, generationConfig: { temperature: 0.6 } };
-    if (body.web) payload.tools = [{ google_search: {} }];
+    if (body.web && Date.now() > NO_WEB_UNTIL) payload.tools = [{ google_search: {} }];
 
-    const call = (model, p) => fetch(`${API}/models/${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY }, body: JSON.stringify(p) });
+    const call = async (model, p) => {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 40000);
+      const gc = { ...p.generationConfig };
+      if (/gemini-3/.test(model)) gc.thinkingConfig = { thinkingLevel: 'low' };
+      else if (/gemini-2\.5-flash/.test(model)) gc.thinkingConfig = { thinkingBudget: 0 };
+      try {
+        let res = await fetch(`${API}/models/${model}:generateContent`, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY }, body: JSON.stringify({ ...p, generationConfig: gc }) });
+        if (res.status === 400 && gc.thinkingConfig) res = await fetch(`${API}/models/${model}:generateContent`, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY }, body: JSON.stringify(p) });
+        return res;
+      } catch (e) { return new Response('{}', { status: 504 }); } finally { clearTimeout(t); }
+    };
     const models = await listModels(env.GEMINI_KEY);
+    const retry = st => st === 429 || st === 404 || st >= 500;
     let r, data, model, tried = [], web = !!payload.tools;
     for (let pass = 0; pass < (web ? 2 : 1); pass++) {
-    if (pass === 1) { if (r.ok || r.status !== 429) break; delete payload.tools; web = false; }
+    if (pass === 1) { if (r.ok || r.status !== 429) break; delete payload.tools; web = false; NO_WEB_UNTIL = Date.now() + 3600000; }
     for (let k = 0; k < models.length; k++) {
       model = models[(BEST + k) % models.length];
-      tried.push(model);
       r = await call(model, payload);
-      if (!r.ok && r.status !== 429 && r.status !== 404 && payload.tools) r = await call(model, { ...payload, tools: undefined });
+      tried.push(model + ':' + r.status);
       if (r.ok) { BEST = (BEST + k) % models.length; break; }
-      if (r.status !== 429 && r.status !== 404) break;
+      if (!retry(r.status)) break;
     }
     }
     data = await r.json().catch(() => ({}));
