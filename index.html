@@ -328,7 +328,7 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:13.5px}
 <p class="small st" id="dNote" style="--i:1;margin-top:8px;color:var(--yel)" hidden></p>
 <div class="grid g2" style="margin-top:18px;align-items:start">
 <div class="card st" style="--i:2"><h3>Mes choix du jour</h3><div id="dPicks"></div></div>
-<div class="card st" style="--i:3"><div class="row" style="justify-content:space-between"><h3>Classement</h3><div class="seg" id="dScope"><button data-scope="week" aria-pressed="true">Semaine</button><button data-scope="all" aria-pressed="false">Général</button></div></div><div id="dBoard" style="margin-top:8px"></div><p class="small mute" style="margin-top:10px">Pour inviter vos amis, partagez l'appli depuis le bouton Partager de claude.ai en leur donnant le droit de participer.</p></div>
+<div class="card st" style="--i:3"><div class="row" style="justify-content:space-between"><h3>Classement</h3><div class="seg" id="dScope"><button data-scope="week" aria-pressed="true">Semaine</button><button data-scope="all" aria-pressed="false">Général</button></div></div><div id="dBoard" style="margin-top:8px"></div><p class="small mute" style="margin-top:10px">Pour inviter vos amis, envoyez-leur le lien de l'appli : chacun choisit un pseudo à son premier choix.</p></div>
 </div>
 <div class="card st" style="--i:4;margin-top:14px" id="dAdmin" hidden><h3>Résultats officiels (organisateur)</h3><p class="small mute">Saisissez le score final après chaque match : les points sont calculés pour tout le monde, et le bilan public se met à jour.</p><div id="dRes" style="margin-top:8px"></div></div>
 </div></section>
@@ -1135,6 +1135,23 @@ function standalone(){
         rec.onend=()=>cb.s({state:'idle'}); rec.start(); }),
       stop:async()=>{ if(rec) rec.stop(); }};
     $('#micBtn').hidden=false;
+  }
+  if(url){
+    const dbUrl=url.replace(/\/?$/,'/db');
+    const rnd=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    const myUid=store.get('uid','')||('u'+rnd().slice(0,20)); store.set('uid',myUid);
+    const tok=store.get('tok','')||rnd()+rnd(); store.set('tok',tok);
+    const qa=new URLSearchParams(location.search).get('admin'); if(qa){ store.set('adminCode',qa); history.replaceState(null,'',location.pathname+location.hash); }
+    const code=store.get('adminCode','');
+    const post=async b=>{ const r=await fetch(dbUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}); const d=await r.json().catch(()=>({})); if(!r.ok) throw {message:d.error||'Erreur'}; return d; };
+    db={
+      collection:col=>({get:async()=>{ if(!['public','results','contest'].includes(col)) return {docs:[]}; const d=await post({op:'list',col}); return {docs:(d.docs||[]).map(x=>({data:()=>x}))}; }}),
+      doc:path=>({set:async doc=>{ if(!/^(public|results|contest)\//.test(path)) return; if(path.startsWith('contest/')){ let n=store.get('pseudo',''); if(!n){ n=(prompt('Ton pseudo pour le classement des défis :')||'').trim().slice(0,24); if(!n) throw {message:'pseudo'}; store.set('pseudo',n); } doc={...doc,name:n}; } return post({op:'set',path,doc,code,uid:myUid,token:tok}); }})
+    };
+    uid=myUid;
+    userNs={profiles:async ids=>{ const o={}; ids.forEach(i=>{ const c=contest.find(x=>x.uid===i); if(c&&c.name) o[i]={name:c.name}; }); return o; }};
+    if(code){ post({op:'whoami',code}).then(d=>{ isOwner=!!d.owner; if(isOwner){ $('#tPub').hidden=false; if(curView==='modele') renderPublic(); if(curView==='defis') renderDefis(); } }).catch(()=>{}); }
+    loadShared();
   }
   dls={save:async({filename,data})=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(data); a.download=filename; document.body.append(a); a.click(); a.remove(); }};
 }
